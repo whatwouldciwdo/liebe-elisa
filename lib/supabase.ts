@@ -1,5 +1,3 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
-
 export interface DbSong {
   id: string;
   created_at?: string;
@@ -20,139 +18,71 @@ export interface DbSong {
   };
 }
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+// Kept for backward compatibility; live status is checked via /api/health/db.
+export const isSupabaseConfigured = true;
 
-export const isSupabaseConfigured = Boolean(
-  supabaseUrl &&
-  supabaseAnonKey &&
-  !supabaseUrl.includes('your-project') &&
-  !supabaseAnonKey.includes('your-anon-public-key')
-);
+async function uploadMediaFile(
+  bucket: 'songs-audio' | 'songs-covers',
+  file: File
+): Promise<{ url: string; path: string; error?: string }> {
+  const form = new FormData();
+  form.set('bucket', bucket);
+  form.set('file', file);
 
-// Client instance (null-safe wrapper)
-let clientInstance: SupabaseClient | null = null;
-
-export function getSupabaseClient(): SupabaseClient | null {
-  if (!isSupabaseConfigured) return null;
-  if (!clientInstance) {
-    clientInstance = createClient(supabaseUrl, supabaseAnonKey);
+  try {
+    const response = await fetch('/api/uploads', { method: 'POST', body: form });
+    const result = await response.json().catch(() => ({ error: 'Upload failed. Check server upload limits.' }));
+    if (!response.ok) {
+      return { url: '', path: '', error: result.error || 'Upload failed.' };
+    }
+    return { url: String(result.url || ''), path: String(result.path || '') };
+  } catch (err) {
+    return {
+      url: '',
+      path: '',
+      error: err instanceof Error ? err.message : 'Network error while uploading file.',
+    };
   }
-  return clientInstance;
 }
 
 /**
- * Upload an audio file (.mp3, .wav, .m4a, .mp4a, etc.) to the 'songs-audio' storage bucket
+ * Upload an audio file (.mp3, .wav, .m4a, .mp4a, etc.) to local server storage
  */
 export async function uploadAudioFile(file: File): Promise<{ url: string; path: string; error?: string }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    return { url: '', path: '', error: 'Supabase credentials not configured in .env.local' };
-  }
-
-  const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const filePath = `audio_${Date.now()}_${cleanName}`;
-
-  // Determine explicit Content-Type to guarantee proper audio streaming in HTML5 audio (especially on iOS Safari)
-  let contentType = file.type;
-  if (!contentType || contentType === 'application/octet-stream') {
-    const ext = cleanName.split('.').pop()?.toLowerCase();
-    if (ext === 'm4a' || ext === 'mp4a' || ext === 'mp4') {
-      contentType = 'audio/mp4';
-    } else if (ext === 'mp3') {
-      contentType = 'audio/mpeg';
-    } else if (ext === 'wav') {
-      contentType = 'audio/wav';
-    } else if (ext === 'ogg') {
-      contentType = 'audio/ogg';
-    } else if (ext === 'aac') {
-      contentType = 'audio/aac';
-    } else if (ext === 'flac') {
-      contentType = 'audio/flac';
-    }
-  }
-
-  const { error: uploadError } = await supabase.storage
-    .from('songs-audio')
-    .upload(filePath, file, {
-      contentType: contentType || undefined,
-      cacheControl: '3600',
-      upsert: false,
-    });
-
-  if (uploadError) {
-    return { url: '', path: '', error: uploadError.message };
-  }
-
-  const { data } = supabase.storage.from('songs-audio').getPublicUrl(filePath);
-  return { url: data.publicUrl, path: filePath };
+  return uploadMediaFile('songs-audio', file);
 }
 
 /**
- * Upload cover artwork (.jpg, .png, etc.) to the 'songs-covers' storage bucket
+ * Upload cover artwork (.jpg, .png, .webp, etc.) to local server storage
  */
 export async function uploadCoverFile(file: File): Promise<{ url: string; path: string; error?: string }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    return { url: '', path: '', error: 'Supabase credentials not configured in .env.local' };
-  }
-
-  const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const filePath = `cover_${Date.now()}_${cleanName}`;
-
-  let contentType = file.type;
-  if (!contentType || contentType === 'application/octet-stream') {
-    const ext = cleanName.split('.').pop()?.toLowerCase();
-    if (ext === 'png') contentType = 'image/png';
-    else if (ext === 'jpg' || ext === 'jpeg') contentType = 'image/jpeg';
-    else if (ext === 'webp') contentType = 'image/webp';
-    else if (ext === 'gif') contentType = 'image/gif';
-  }
-
-  let bytes: ArrayBuffer;
   try {
-    bytes = await file.arrayBuffer();
+    const bytes = await file.arrayBuffer();
+    if (!bytes.byteLength) {
+      return { url: '', path: '', error: 'The cover image is empty.' };
+    }
+    const snapshot = new File([bytes], file.name, { type: file.type });
+    return uploadMediaFile('songs-covers', snapshot);
   } catch {
-    return { url: '', path: '', error: 'Cannot read the cover file. Select the image again before uploading.' };
+    return {
+      url: '',
+      path: '',
+      error: 'Cannot read the cover file. Select the image again before uploading.',
+    };
   }
-  if (!bytes.byteLength) {
-    return { url: '', path: '', error: 'The cover image is empty.' };
-  }
-
-  const { error: uploadError } = await supabase.storage
-    .from('songs-covers')
-    .upload(filePath, bytes, {
-      contentType: contentType || undefined,
-      cacheControl: '3600',
-      upsert: false,
-    });
-
-  if (uploadError) {
-    const message = /failed to fetch|network|load failed/i.test(uploadError.message)
-      ? 'Cover upload could not reach Supabase Storage. Save the image locally on your device, select it again, and retry. Check your connection or try another network if this continues.'
-      : uploadError.message;
-    return { url: '', path: '', error: message };
-  }
-
-  const { data } = supabase.storage.from('songs-covers').getPublicUrl(filePath);
-  return { url: data.publicUrl, path: filePath };
 }
 
 /**
- * Insert a new song record into the 'songs' database table
+ * Insert a new song record into PostgreSQL via /api/songs
  */
 export async function insertSong(
   song: Omit<DbSong, 'id' | 'created_at'>
 ): Promise<{ data?: DbSong; error?: string }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    return { error: 'Supabase credentials not configured in .env.local' };
-  }
-
-  const { data, error } = await supabase
-    .from('songs')
-    .insert([
-      {
+  try {
+    const response = await fetch('/api/songs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
         title: song.title,
         artist: song.artist,
         album: song.album || '',
@@ -163,61 +93,55 @@ export async function insertSong(
         artwork_url: song.artwork_url || '',
         lyrics: song.lyrics || '',
         links: song.links || {},
-      },
-    ])
-    .select()
-    .single();
-
-  if (error) {
-    return { error: error.message };
+      }),
+    });
+    const result = await response.json().catch(() => ({ error: 'Failed to save song.' }));
+    if (!response.ok) {
+      return { error: result.error || 'Failed to save song.' };
+    }
+    return { data: result.data as DbSong };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Network error saving song.' };
   }
-
-  return { data: data as DbSong };
 }
 
 /**
- * Fetch all uploaded songs from Supabase, optionally filtered by playlist_key
+ * Fetch all uploaded songs from PostgreSQL via /api/songs
  */
 export async function fetchSongs(playlistKey?: string): Promise<{ data: DbSong[]; error?: string }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    return { data: [], error: 'Supabase credentials not configured in .env.local' };
+  try {
+    const params = new URLSearchParams();
+    if (playlistKey && playlistKey !== 'ALL') {
+      params.set('playlist_key', playlistKey);
+    }
+    const qs = params.toString();
+    const response = await fetch(`/api/songs${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
+    const result = await response.json().catch(() => ({ data: [], error: 'Failed to load songs.' }));
+    if (!response.ok) {
+      return { data: [], error: result.error || 'Failed to load songs.' };
+    }
+    return { data: Array.isArray(result.data) ? (result.data as DbSong[]) : [] };
+  } catch (err) {
+    return { data: [], error: err instanceof Error ? err.message : 'Network error loading songs.' };
   }
-
-  let query = supabase.from('songs').select('*').order('created_at', { ascending: false });
-
-  if (playlistKey && playlistKey !== 'ALL') {
-    query = query.eq('playlist_key', playlistKey);
-  }
-
-  const { data, error } = await query;
-
-  if (error) {
-    return { data: [], error: error.message };
-  }
-
-  return { data: (data as DbSong[]) || [] };
 }
 
 /**
- * Delete a song record. Keep storage assets because other playlists or static
- * playlist data may still reference them; cleanup requires a separate audit.
+ * Delete a song record from PostgreSQL via /api/songs/[id]
  */
 export async function deleteSong(
   id: string,
   _audioUrl?: string,
   _artworkUrl?: string
 ): Promise<{ success: boolean; error?: string }> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    return { success: false, error: 'Supabase credentials not configured in .env.local' };
+  try {
+    const response = await fetch(`/api/songs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const result = await response.json().catch(() => ({ success: false, error: 'Failed to delete song.' }));
+    if (!response.ok) {
+      return { success: false, error: result.error || 'Failed to delete song.' };
+    }
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Network error deleting song.' };
   }
-
-  // 1. Delete from DB
-  const { error: dbError } = await supabase.from('songs').delete().eq('id', id);
-  if (dbError) {
-    return { success: false, error: dbError.message };
-  }
-
-  return { success: true };
 }

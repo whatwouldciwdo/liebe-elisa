@@ -26,8 +26,8 @@ export default function MemoriesManager() {
     <p>December 2025 — January 2027. Foto yang ditambahkan tampil di /memories sesuai bulan yang dipilih.</p>
     <details className="border border-[#FF7FEC]/30 p-4">
       <summary className="cursor-pointer">Setup database &amp; akun pengelola</summary>
-      <p className="mt-3">Jika tabel belum dibuat, jalankan SQL berikut. Login memakai ADMIN_USERNAME dan ADMIN_PASSWORD dari environment server, tanpa akun Supabase Auth. Server juga memerlukan ADMIN_SESSION_SECRET dan SUPABASE_SERVICE_ROLE_KEY. Foto bersifat publik.</p>
-      <a href="/data/memories-setup.sql" download className="underline inline-block mt-3">Download memories-setup.sql</a>
+      <p className="mt-3">Tabel PostgreSQL dibuat otomatis saat aplikasi terhubung ke DATABASE_URL (atau jalankan postgres-setup.sql secara manual). Login memakai ADMIN_USERNAME dan ADMIN_PASSWORD dari environment server, serta ADMIN_SESSION_SECRET. File foto disimpan di UPLOAD_DIR dan disajikan lewat /api/media/.</p>
+      <a href="/data/postgres-setup.sql" download className="underline inline-block mt-3">Download postgres-setup.sql</a>
     </details>
     {!signedIn ? <form className="space-y-4" onSubmit={async event => {
       event.preventDefault(); if (busy) return; setBusy(true); setMessage('');
@@ -35,6 +35,11 @@ export default function MemoriesManager() {
         const response = await fetch('/api/admin/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Login gagal.');
+        const sessionResponse = await fetch('/api/admin/session', { cache: 'no-store' });
+        const session = await sessionResponse.json();
+        if (!sessionResponse.ok || session.authenticated !== true) {
+          throw new Error('Cookie sesi tidak tersimpan atau tidak valid. Gunakan HTTPS di production dan pastikan browser mengizinkan cookie.');
+        }
         setSignedIn(true);
         setPassword(''); setMessage('Login berhasil.');
       } catch (error) { setMessage(error instanceof Error ? error.message : 'Login gagal.'); }

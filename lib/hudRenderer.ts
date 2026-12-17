@@ -87,7 +87,7 @@ export interface HeadlineConfig {
   line1: string;          // Baris 1: 'Discover and support local artists to'
   line2: string;          // Baris 2: 'take back your algorithm.'
   listenNow: string;      // Subtitle / Label: 'LISTEN NOW'
-  whatIsAusify?: string;  // Tombol pojok kanan atas: 'WHAT IS AUSIFY?'
+  whatIsAusify?: string;  // Tombol pojok kanan atas: 'WHO MADE THIS?'
   dailyCdLabel?: string;  // Label bawah CD Kiri: 'CHOOSE A LETTER'
   vibeCdLabel?: string;   // Label bawah CD Kanan: 'CHOOSE A VIBE'
   watchVideo?: string;    // Tombol video bawah: '📼  WATCH AUSIFY VIDEO'
@@ -97,11 +97,163 @@ export const DEFAULT_HEADLINE_CONFIG: HeadlineConfig = {
   line1: 'Every love story is beautiful, but',
   line2: 'ours is my absolute favorite.',
   listenNow: 'START THE JOURNEY',
-  whatIsAusify: 'WHAT IS AUSIFY?',
+  whatIsAusify: 'WHO MADE THIS?',
   dailyCdLabel: 'EXPLORE PLAYLIST',
   vibeCdLabel: 'EXPLORE MEMORIES',
   watchVideo: '📼  WATCH AUSIFY VIDEO',
 };
+
+type SparkleGlyph = 'starFilled' | 'starHollow' | 'asterisk' | 'splitCross' | 'plus' | 'dot' | 'tinyDot';
+
+interface SparkleSlot {
+  glyph: SparkleGlyph;
+  offset: number;
+}
+
+const SPARKLE_FRAMES: { left: SparkleSlot[]; right: SparkleSlot[] }[] = [
+  // Frame 0: Exact Reference 1 (.. ⊹ ✳ +   TEXT   + ✳ ⊹ .)
+  {
+    left: [
+      { glyph: 'plus', offset: 18 },
+      { glyph: 'asterisk', offset: 39 },
+      { glyph: 'splitCross', offset: 62 },
+      { glyph: 'dot', offset: 79 },
+      { glyph: 'tinyDot', offset: 89 },
+    ],
+    right: [
+      { glyph: 'plus', offset: 18 },
+      { glyph: 'asterisk', offset: 39 },
+      { glyph: 'splitCross', offset: 62 },
+      { glyph: 'dot', offset: 79 },
+    ],
+  },
+  // Frame 1: Twinkle transition (· + ✦ ✧   TEXT   ✧ ✦ + ·)
+  {
+    left: [
+      { glyph: 'starHollow', offset: 19 },
+      { glyph: 'starFilled', offset: 41 },
+      { glyph: 'plus', offset: 62 },
+      { glyph: 'tinyDot', offset: 79 },
+    ],
+    right: [
+      { glyph: 'starHollow', offset: 19 },
+      { glyph: 'starFilled', offset: 41 },
+      { glyph: 'plus', offset: 62 },
+      { glyph: 'tinyDot', offset: 79 },
+    ],
+  },
+  // Frame 2: Exact Reference 2 (. + ✧ ✦   TEXT   ✦ ✧ +)
+  {
+    left: [
+      { glyph: 'starFilled', offset: 19 },
+      { glyph: 'starHollow', offset: 41 },
+      { glyph: 'plus', offset: 62 },
+      { glyph: 'tinyDot', offset: 80 },
+    ],
+    right: [
+      { glyph: 'starFilled', offset: 19 },
+      { glyph: 'starHollow', offset: 41 },
+      { glyph: 'plus', offset: 62 },
+    ],
+  },
+  // Frame 3: Twinkle pulse back (· + ⊹ ✳   TEXT   ✳ ⊹ + ·)
+  {
+    left: [
+      { glyph: 'asterisk', offset: 20 },
+      { glyph: 'splitCross', offset: 42 },
+      { glyph: 'plus', offset: 63 },
+      { glyph: 'dot', offset: 80 },
+    ],
+    right: [
+      { glyph: 'asterisk', offset: 20 },
+      { glyph: 'splitCross', offset: 42 },
+      { glyph: 'plus', offset: 63 },
+      { glyph: 'dot', offset: 80 },
+    ],
+  },
+];
+
+function drawSparkleGlyph(
+  ctx: CanvasRenderingContext2D,
+  glyph: SparkleGlyph,
+  x: number,
+  y: number,
+  s: number
+) {
+  switch (glyph) {
+    case 'starFilled': {
+      const rx = 7.0 * s;
+      const ry = 9.4 * s;
+      ctx.beginPath();
+      ctx.moveTo(x, y - ry);
+      ctx.quadraticCurveTo(x + rx * 0.14, y - ry * 0.14, x + rx, y);
+      ctx.quadraticCurveTo(x + rx * 0.14, y + ry * 0.14, x, y + ry);
+      ctx.quadraticCurveTo(x - rx * 0.14, y + ry * 0.14, x - rx, y);
+      ctx.quadraticCurveTo(x - rx * 0.14, y - ry * 0.14, x, y - ry);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'starHollow': {
+      const rx = 7.4 * s;
+      const ry = 9.8 * s;
+      ctx.lineWidth = Math.max(1.2, 1.65 * s);
+      ctx.lineJoin = 'miter';
+      ctx.beginPath();
+      ctx.moveTo(x, y - ry);
+      ctx.quadraticCurveTo(x + rx * 0.14, y - ry * 0.14, x + rx, y);
+      ctx.quadraticCurveTo(x + rx * 0.14, y + ry * 0.14, x, y + ry);
+      ctx.quadraticCurveTo(x - rx * 0.14, y + ry * 0.14, x - rx, y);
+      ctx.quadraticCurveTo(x - rx * 0.14, y - ry * 0.14, x, y - ry);
+      ctx.closePath();
+      ctx.stroke();
+      break;
+    }
+    case 'asterisk': {
+      const barW = Math.max(1.8, 2.7 * s);
+      const barLen = 14.4 * s;
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate((i * Math.PI) / 3);
+        ctx.fillRect(-barW / 2, -barLen / 2, barW, barLen);
+        ctx.restore();
+      }
+      break;
+    }
+    case 'splitCross': {
+      const thick = Math.max(1.2, 1.75 * s);
+      const gap = 2.4 * s;
+      const lenY = 8.4 * s;
+      const lenX = 6.8 * s;
+      // Top & bottom rays
+      ctx.fillRect(x - thick / 2, y - lenY, thick, lenY - gap);
+      ctx.fillRect(x - thick / 2, y + gap, thick, lenY - gap);
+      // Left & right rays
+      ctx.fillRect(x - lenX, y - thick / 2, lenX - gap, thick);
+      ctx.fillRect(x + gap, y - thick / 2, lenX - gap, thick);
+      break;
+    }
+    case 'plus': {
+      const py = y + 2.8 * s;
+      const arm = 3.3 * s;
+      const thick = Math.max(1.0, 1.25 * s);
+      ctx.fillRect(x - thick / 2, py - arm, thick, arm * 2);
+      ctx.fillRect(x - arm, py - thick / 2, arm * 2, thick);
+      break;
+    }
+    case 'dot': {
+      const sz = Math.max(1.8, 2.5 * s);
+      ctx.fillRect(x - sz / 2, y + 4.4 * s - sz / 2, sz, sz);
+      break;
+    }
+    case 'tinyDot': {
+      const sz = Math.max(1.3, 1.7 * s);
+      ctx.fillRect(x - sz / 2, y + 4.4 * s - sz / 2, sz, sz);
+      break;
+    }
+  }
+}
 
 // Helper: Word-wrap tokens cleanly for responsive Canvas text
 export function wrapCreditTokens(
@@ -249,9 +401,11 @@ export class HudRenderer {
   // Dynamic Credit Overlay state (Cara 1: Kode Dinamis)
   public creditConfig: CreditConfig = DEFAULT_CREDIT_CONFIG;
   public creditHitBoxes: CreditHitBox[] = [];
+  public creditCardCenterX = 0;
   public creditCardCenterY = 0;
   public creditCardW = 0;
   public creditCardH = 0;
+  public creditCardAngle = -0.024;
   public lastWidth = 0;
   public lastHeight = 0;
 
@@ -377,6 +531,9 @@ export class HudRenderer {
   }
 
   render(width: number, height: number, time: number) {
+    this.lastWidth = width;
+    this.lastHeight = height;
+
     const ctx = this.ctx;
     ctx.clearRect(0, 0, width, height);
 
@@ -441,29 +598,30 @@ export class HudRenderer {
     }
 
     // ==========================================================
-    // 3. WHAT IS AUSIFY? (Top Right)
+    // 3. WHO MADE THIS? (Top Right - Neon Pink)
     // ==========================================================
     const textY = logoY + (logoH / 2) + 5;
-    const isWhatHovered = this.hoveredElement === 'whatIsAusify';
+    const isWhoTopHovered = this.hoveredElement === 'whoMadeThis';
 
     ctx.save();
     ctx.font = 'bold 15px "Merchant Copy", "Courier New", monospace';
     ctx.textAlign = 'right';
-    ctx.shadowColor = isWhatHovered ? '#ffffff' : '#ff7fec';
-    ctx.shadowBlur = isWhatHovered ? 16 : 10;
-    ctx.fillStyle = isWhatHovered ? '#ffffff' : '#ff7fec';
+    ctx.shadowColor = isWhoTopHovered ? '#ffffff' : '#ff7fec';
+    ctx.shadowBlur = isWhoTopHovered ? 10 : 4;
+    ctx.fillStyle = isWhoTopHovered ? '#ffffff' : '#ff7fec';
 
-    const whatText = this.headlineConfig.whatIsAusify || 'WHAT IS AUSIFY?';
-    const textWidth = ctx.measureText(whatText).width;
-    ctx.fillText(whatText, width - margin, textY);
+    const whoTopText = this.headlineConfig.whatIsAusify || 'WHO MADE THIS?';
+    const textWidth = ctx.measureText(whoTopText).width;
+    ctx.fillText(whoTopText, width - margin, textY);
     ctx.restore();
 
-    this.hitAreas.whatIsAusify = {
+    this.hitAreas.whoMadeThis = {
       x: width - margin - textWidth - 8,
       y: logoY,
       w: textWidth + 16,
       h: logoH,
     };
+    this.hitAreas.whatIsAusify = { x: 0, y: 0, w: 0, h: 0 };
 
     // ==========================================================
     // 4. MAIN HEADLINE (Slender, Crisp, Elegant Instrument Serif)
@@ -497,7 +655,7 @@ export class HudRenderer {
     ctx.restore();
 
     // ==========================================================
-    // 5. "LISTEN NOW" (Centered between Headline and CDs)
+    // 5. "LISTEN NOW" / "START THE JOURNEY" + Blinking Sparkles
     // ==========================================================
     const headlineLinesCount = (line1 ? 1 : 0) + (line2 ? 1 : 0);
     const listenNowY = headlineY + lineHeight * Math.max(1, headlineLinesCount) + (height < 600 ? 10 : 14);
@@ -505,9 +663,42 @@ export class HudRenderer {
     ctx.font = 'bold 13px "Merchant Copy", "Courier New", monospace';
     ctx.letterSpacing = '3px';
     ctx.fillStyle = '#ff7fec';
+    ctx.strokeStyle = '#ff7fec';
     ctx.shadowColor = '#ff7fec';
-    ctx.shadowBlur = 6;
-    ctx.fillText(this.headlineConfig.listenNow, centerX, listenNowY);
+    ctx.shadowBlur = 3;
+    const listenNowText = this.headlineConfig.listenNow;
+    ctx.fillText(listenNowText, centerX, listenNowY);
+
+    // Animated blinking/twinkling Ausify sparkles flanking left & right
+    const halfListenW = ctx.measureText(listenNowText).width / 2;
+    const availSideW = Math.max(28, (width - halfListenW * 2) / 2 - (isMobile ? 8 : 20));
+    const sparkleScale = Math.min(1.0, Math.max(0.55, availSideW / 94));
+    const sparkleFrameIdx = Math.floor(time * 2.8) % SPARKLE_FRAMES.length;
+    const sparkleFrame = SPARKLE_FRAMES[sparkleFrameIdx];
+
+    ctx.shadowBlur = 2.5;
+    sparkleFrame.left.forEach((slot, idx) => {
+      const blinkAlpha = 0.78 + 0.22 * Math.sin(time * 9.0 + idx * 1.35);
+      ctx.globalAlpha = blinkAlpha;
+      drawSparkleGlyph(
+        ctx,
+        slot.glyph,
+        centerX - halfListenW - slot.offset * sparkleScale,
+        listenNowY,
+        sparkleScale
+      );
+    });
+    sparkleFrame.right.forEach((slot, idx) => {
+      const blinkAlpha = 0.78 + 0.22 * Math.sin(time * 9.0 + idx * 1.35 + 0.8);
+      ctx.globalAlpha = blinkAlpha;
+      drawSparkleGlyph(
+        ctx,
+        slot.glyph,
+        centerX + halfListenW + slot.offset * sparkleScale,
+        listenNowY,
+        sparkleScale
+      );
+    });
     ctx.restore();
 
     // ==========================================================
@@ -633,11 +824,12 @@ export class HudRenderer {
     ctx.strokeStyle = '#00f5d4';
     ctx.lineWidth = 1.5;
     ctx.shadowColor = '#00f5d4';
-    ctx.shadowBlur = isVideoHovered ? 14 : 6;
+    ctx.shadowBlur = isVideoHovered ? 10 : 4;
     ctx.fillStyle = isVideoHovered ? 'rgba(0, 245, 212, 0.25)' : 'rgba(0, 0, 0, 0.75)';
     ctx.strokeRect(btnX, bottomBtnY, btnW, btnH);
     ctx.fillRect(btnX, bottomBtnY, btnW, btnH);
 
+    ctx.shadowBlur = isVideoHovered ? 5 : 1.5;
     ctx.font = 'bold 12px "Courier New", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -645,37 +837,25 @@ export class HudRenderer {
     ctx.fillText(this.headlineConfig.watchVideo || '📼  WATCH AUSIFY VIDEO', centerX, bottomBtnY + btnH / 2);
     ctx.restore();
 
-    // Footer Links: WHO MADE THIS?  ●  PRIVACY  ●  STATUS
+    // Footer Links: PRIVACY  ●  STATUS
     ctx.font = '11px "Merchant Copy", "Courier New", monospace';
     ctx.fillStyle = '#888888';
 
-    const whoText = 'WHO MADE THIS?';
     const privText = 'PRIVACY';
     const statusText = 'STATUS';
 
     const sep = '  ●  ';
-    const whoW = ctx.measureText(whoText).width;
     const sepW = ctx.measureText(sep).width;
     const privW = ctx.measureText(privText).width;
     const statW = ctx.measureText(statusText).width;
 
-    const totalFooterW = whoW + sepW + privW + sepW + statW;
+    const totalFooterW = privW + sepW + statW;
     let curX = centerX - totalFooterW / 2;
-
-    // WHO MADE THIS?
-    this.hitAreas.whoMadeThis = { x: curX - 5, y: footerY - 10, w: whoW + 10, h: 20 };
-    ctx.fillStyle = this.hoveredElement === 'whoMadeThis' ? '#ffffff' : '#888888';
-    ctx.textAlign = 'left';
-    ctx.fillText(whoText, curX, footerY);
-    curX += whoW;
-
-    ctx.fillStyle = '#444444';
-    ctx.fillText(sep, curX, footerY);
-    curX += sepW;
 
     // PRIVACY
     this.hitAreas.privacy = { x: curX - 5, y: footerY - 10, w: privW + 10, h: 20 };
     ctx.fillStyle = this.hoveredElement === 'privacy' ? '#ffffff' : '#888888';
+    ctx.textAlign = 'left';
     ctx.fillText(privText, curX, footerY);
     curX += privW;
 
@@ -705,12 +885,13 @@ export class HudRenderer {
 
       this.hitAreas.overlayBackdrop = { x: 0, y: 0, w: width, h: height };
 
-      // --- A. CREDIT OVERLAY (WHO MADE THIS? - Cara 1: Kode Dinamis & Responsif) ---
+      // --- A. CREDIT OVERLAY (WHO MADE THIS? - Right-Anchored, Slide from Right) ---
       if (shownOverlay === 'credit') {
-        const cardW = isMobile ? Math.min(width * 0.94, 440) : Math.min(width * 0.90, 740);
+        const cardW = isMobile ? Math.min(width * 0.90, 420) : Math.min(width * 0.85, 620);
         const availTextW = cardW - (isMobile ? 32 : 64);
         const inset = 6;
         const closeSize = isMobile ? 22 : 26;
+        const rightBleed = 180;
 
         // Font & line height responsif
         const fontSize = isMobile ? (width < 360 ? 10 : 11) : 13.5;
@@ -743,34 +924,48 @@ export class HudRenderer {
 
         const cardH = headerH + totalTextH + badgeTotal + bottomPad;
 
-        const targetY = isMobile
-          ? Math.max(cardH * 0.52, height - cardH * 0.44)
-          : height - cardH * 0.46;
-        const startY = height + cardH;
-        const cardCenterY = startY + (targetY - startY) * this.overlayAnim;
+        // Slide masuk dari sisi kanan (Right-Anchored)
+        const targetX = width - cardW / 2 + (isMobile ? 2 : 6);
+        const startX = width + cardW / 2 + 80;
+        const cardCenterX = startX + (targetX - startX) * this.overlayAnim;
 
+        const minCenterY = margin + barHeight + 20 + cardH / 2;
+        const maxCenterY = height - cardH / 2 - 20;
+        const cardCenterY =
+          minCenterY <= maxCenterY
+            ? Math.max(minCenterY, Math.min(height * 0.44, maxCenterY))
+            : height / 2;
+
+        const cardAngle = -0.024;
+        this.creditCardCenterX = cardCenterX;
         this.creditCardCenterY = cardCenterY;
         this.creditCardW = cardW;
         this.creditCardH = cardH;
+        this.creditCardAngle = cardAngle;
 
         ctx.save();
-        ctx.translate(centerX, cardCenterY);
-        ctx.rotate(0.0285);
+        ctx.translate(cardCenterX, cardCenterY);
+        ctx.rotate(cardAngle);
 
         ctx.shadowBlur = 0;
         ctx.shadowColor = 'transparent';
 
-        // 1. Kotak Pink Solid
+        // 1. Kotak Pink Solid (bleed ke sisi kanan layar)
         ctx.fillStyle = '#FF7FEC';
-        ctx.fillRect(-cardW / 2, -cardH / 2, cardW, cardH + 180);
+        ctx.fillRect(-cardW / 2, -cardH / 2, cardW + rightBleed, cardH);
 
         // 2. Garis Bingkai Hitam Bagian Dalam
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1.3;
-        ctx.strokeRect(-cardW / 2 + inset, -cardH / 2 + inset, cardW - inset * 2, cardH - inset * 2 + 180);
+        ctx.strokeRect(
+          -cardW / 2 + inset,
+          -cardH / 2 + inset,
+          cardW - inset * 2 + rightBleed,
+          cardH - inset * 2
+        );
 
-        // 3. Tombol Tutup [ X ] di Pojok Kanan Atas
-        const closeX = cardW / 2 - inset - closeSize;
+        // 3. Tombol Tutup [ X ] di Pojok Kiri Atas bingkai dalam (aman dari sisi kanan)
+        const closeX = -cardW / 2 + inset;
         const closeY = -cardH / 2 + inset;
         ctx.fillStyle = this.hoveredElement === 'overlayClose' ? '#222222' : '#000000';
         ctx.fillRect(closeX, closeY, closeSize, closeSize);
@@ -1126,19 +1321,18 @@ export class HudRenderer {
     // If an overlay is active, prioritize overlay hit areas
     if (this.activeOverlay !== null) {
       if (this.activeOverlay === 'credit') {
-        const cos = Math.cos(-0.0285);
-        const sin = Math.sin(-0.0285);
-        const centerX = this.lastWidth / 2;
-        const dx = mouseX - centerX;
+        const cos = Math.cos(-this.creditCardAngle);
+        const sin = Math.sin(-this.creditCardAngle);
+        const dx = mouseX - this.creditCardCenterX;
         const dy = mouseY - this.creditCardCenterY;
         const localX = dx * cos - dy * sin;
         const localY = dx * sin + dy * cos;
 
-        // 1. Close button
+        // 1. Close button (Top-Left inner corner)
         const isMobile = this.lastWidth < 768;
         const closeSize = isMobile ? 22 : 26;
         const inset = 6;
-        const closeX = this.creditCardW / 2 - inset - closeSize;
+        const closeX = -this.creditCardW / 2 + inset;
         const closeY = -this.creditCardH / 2 + inset;
 
         if (
@@ -1162,11 +1356,12 @@ export class HudRenderer {
           }
         }
 
-        // 3. Inside credit card
+        // 3. Inside credit card (including right bleed)
         if (
           localX >= -this.creditCardW / 2 &&
-          localX <= this.creditCardW / 2 &&
-          localY >= -this.creditCardH / 2
+          localX <= this.creditCardW / 2 + 180 &&
+          localY >= -this.creditCardH / 2 &&
+          localY <= this.creditCardH / 2
         ) {
           return 'creditCard';
         }

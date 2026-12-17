@@ -40,7 +40,17 @@ export function isAdmin(request: NextRequest) {
   } catch { return false; }
 }
 export function sameOrigin(request: NextRequest) {
-  return request.headers.get('origin') === request.nextUrl.origin;
+  const origin = request.headers.get('origin');
+  if (!origin || origin === 'null') return false;
+  // Use a server-configured origin behind reverse proxies, not untrusted forwarded headers.
+  const configuredOrigin = process.env.ADMIN_APP_ORIGIN;
+  if (!configuredOrigin) return origin === request.nextUrl.origin;
+  try {
+    const url = new URL(configuredOrigin);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+      url.pathname !== '/' || url.search || url.hash) return false;
+    return origin === url.origin;
+  } catch { return false; }
 }
 export const cookieOptions = {
   httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/',

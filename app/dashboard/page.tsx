@@ -5,7 +5,6 @@ import Link from 'next/link';
 import MemoriesManager from '@/components/memories/MemoriesManager';
 import {
   DbSong,
-  isSupabaseConfigured,
   uploadAudioFile,
   uploadCoverFile,
   insertSong,
@@ -44,9 +43,11 @@ const PLAYLIST_LETTERS = [
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<'add' | 'library' | 'setup' | 'memories'>('add');
 
-  // Supabase track library state
+  // PostgreSQL track library state
   const [songs, setSongs] = useState<DbSong[]>([]);
   const [isLoadingSongs, setIsLoadingSongs] = useState(false);
+  const [dbStatus, setDbStatus] = useState<'checking' | 'connected' | 'disconnected'>('checking');
+  const [dbError, setDbError] = useState('');
   const [libraryFilter, setLibraryFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -130,13 +131,44 @@ export default function DashboardPage() {
     setLyrics((prev) => (prev ? `${prev}\n${stamp}` : stamp));
   };
 
+  // Check PostgreSQL database connection status
+  useEffect(() => {
+    let active = true;
+    fetch('/api/health/db', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.connected) {
+          setDbStatus('connected');
+          setDbError('');
+        } else {
+          setDbStatus('disconnected');
+          setDbError(data?.error || 'PostgreSQL not connected.');
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setDbStatus('disconnected');
+        setDbError('Cannot reach database health endpoint.');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Load songs on mount or tab change
   const loadSongs = async () => {
-    if (!isSupabaseConfigured) return;
     setIsLoadingSongs(true);
     const res = await fetchSongs(libraryFilter);
     if (res.data) {
       setSongs(res.data);
+    }
+    if (res.error) {
+      setDbStatus('disconnected');
+      setDbError(res.error);
+    } else {
+      setDbStatus('connected');
+      setDbError('');
     }
     setIsLoadingSongs(false);
   };
@@ -240,9 +272,9 @@ export default function DashboardPage() {
       return;
     }
 
-    if (!isSupabaseConfigured) {
+    if (dbStatus === 'disconnected') {
       setStatusMessage({
-        text: 'Supabase credentials are not configured yet. Check the "SQL & SETUP GUIDE" tab to set up .env.local.',
+        text: `PostgreSQL is not connected yet (${dbError || 'check DATABASE_URL in .env.local'}).`,
         type: 'error',
       });
       return;
@@ -258,7 +290,7 @@ export default function DashboardPage() {
       if (!Number.isFinite(duration) || duration <= 0) {
         throw new Error('Enter a valid audio duration in seconds before uploading.');
       }
-      setStatusMessage({ text: '1/3 Uploading audio file to Supabase Storage...', type: 'info' });
+      setStatusMessage({ text: '1/3 Uploading audio file to server storage...', type: 'info' });
       // 1. Upload audio
       const audioRes = await uploadAudioFile(audioFile);
       if (audioRes.error || !audioRes.url) {
@@ -268,7 +300,7 @@ export default function DashboardPage() {
       // 2. Upload cover if provided
       let finalCoverUrl = '';
       if (coverFile) {
-        setStatusMessage({ text: '2/3 Uploading cover artwork to Supabase Storage...', type: 'info' });
+        setStatusMessage({ text: '2/3 Uploading cover artwork to server storage...', type: 'info' });
         const coverRes = await uploadCoverFile(coverFile);
         if (coverRes.error || !coverRes.url) {
           throw new Error(`Cover upload failed: ${coverRes.error || 'No cover URL returned.'}`);
@@ -277,7 +309,7 @@ export default function DashboardPage() {
       }
 
       // 3. Save song record to database
-      setStatusMessage({ text: '3/3 Saving song record to Supabase Database...', type: 'info' });
+      setStatusMessage({ text: '3/3 Saving song record to PostgreSQL Database...', type: 'info' });
 
       const insertRes = await insertSong({
         title: title.trim(),
@@ -404,25 +436,29 @@ export default function DashboardPage() {
               </h1>
             </div>
             <p className="text-xs text-[#00f5d4] mt-1 tracking-wider">
-              Ausify Track & Audio Repository (Supabase Cloud Storage)
+              Track & Audio Repository (PostgreSQL + Local Storage)
             </p>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            {/* Supabase Status Indicator */}
+            {/* PostgreSQL Status Indicator */}
             <div
               className={`px-3 py-1 text-xs border flex items-center gap-2 ${
-                isSupabaseConfigured
+                dbStatus === 'connected'
                   ? 'border-[#00f5d4] text-[#00f5d4] bg-[#00f5d4]/10'
                   : 'border-yellow-400 text-yellow-400 bg-yellow-400/10'
               }`}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  isSupabaseConfigured ? 'bg-[#00f5d4] animate-ping' : 'bg-yellow-400'
+                  dbStatus === 'connected' ? 'bg-[#00f5d4] animate-ping' : 'bg-yellow-400'
                 }`}
               />
-              {isSupabaseConfigured ? 'SUPABASE ONLINE' : 'CREDENTIALS NEEDED'}
+              {dbStatus === 'connected'
+                ? 'POSTGRESQL ONLINE'
+                : dbStatus === 'checking'
+                  ? 'CHECKING DB...'
+                  : 'DB NOT CONNECTED'}
             </div>
 
             {/* Back to Player */}
@@ -886,11 +922,11 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {!isSupabaseConfigured ? (
+            {dbStatus === 'disconnected' ? (
               <div className="border border-yellow-400 p-6 text-center text-yellow-300 text-xs">
                 <AlertCircle className="w-8 h-8 mx-auto mb-2 text-yellow-400" />
-                <div className="font-bold text-sm mb-1">SUPABASE CREDENTIALS REQUIRED</div>
-                <div>To view and upload tracks, configure NEXT_PUBLIC_SUPABASE_URL and ANON_KEY in .env.local.</div>
+                <div className="font-bold text-sm mb-1">POSTGRESQL CONNECTION REQUIRED</div>
+                <div>{dbError || 'Configure DATABASE_URL in .env.local and ensure PostgreSQL is running.'}</div>
                 <button
                   onClick={() => setActiveTab('setup')}
                   className="mt-4 px-4 py-2 border border-yellow-400 text-yellow-300 hover:bg-yellow-400 hover:text-black font-bold uppercase transition-colors"
@@ -900,12 +936,12 @@ export default function DashboardPage() {
               </div>
             ) : isLoadingSongs ? (
               <div className="py-12 text-center text-xs tracking-widest animate-pulse text-[#00f5d4]">
-                (( FETCHING TRACKS FROM SUPABASE... ))
+                (( FETCHING TRACKS FROM POSTGRESQL... ))
               </div>
             ) : filteredSongs.length === 0 ? (
               <div className="py-12 text-center text-xs border border-dashed border-[#FF7FEC]/40 p-6">
                 <Disc className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                <div className="font-bold text-[#FF7FEC] mb-1">NO UPLOADED TRACKS FOUND IN SUPABASE</div>
+                <div className="font-bold text-[#FF7FEC] mb-1">NO UPLOADED TRACKS FOUND IN POSTGRESQL</div>
                 <div className="text-gray-400 mb-4">
                   {searchQuery
                     ? 'No songs matched your search filter.'
@@ -1019,25 +1055,25 @@ export default function DashboardPage() {
           <div className="border border-[#FF7FEC] bg-black p-5 md:p-8 space-y-6">
             <div>
               <h2 className="text-base md:text-lg font-bold tracking-wider text-[#FF7FEC]">
-                SUPABASE SETUP & CONFIGURATION
+                POSTGRESQL SETUP & CONFIGURATION
               </h2>
               <p className="text-xs text-[#00f5d4] mt-1">
-                Follow these 3 simple steps to connect Supabase database and storage buckets.
+                Follow these 3 simple steps to connect PostgreSQL and persistent local upload storage.
               </p>
             </div>
 
             {/* Step 1: Environment Variables */}
             <div className="border border-[#FF7FEC]/50 p-4 bg-black">
               <div className="text-xs font-bold text-[#00f5d4] uppercase mb-2">
-                STEP 1: ADD CREDENTIALS TO .env.local
+                STEP 1: ADD DATABASE_URL TO .env.local
               </div>
               <p className="text-xs text-gray-300 mb-3">
-                In your project root directory (<code className="text-[#FF7FEC]">d:\liebe</code>), create or edit{' '}
-                <code className="text-[#FF7FEC]">.env.local</code> with your Supabase keys from Project Settings → API:
+                In your project root directory, create or edit{' '}
+                <code className="text-[#FF7FEC]">.env.local</code> (quote values containing <code className="text-[#FF7FEC]">#</code>):
               </p>
               <pre className="bg-neutral-950 p-3 text-xs border border-[#FF7FEC]/30 overflow-x-auto text-[#00f5d4]">
-{`NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`}
+{`DATABASE_URL="postgresql://admin:your-password@127.0.0.1:5432/app_db"
+UPLOAD_DIR=/home/ubuntu/liebe-uploads`}
               </pre>
             </div>
 
@@ -1045,7 +1081,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`}
             <div className="border border-[#FF7FEC]/50 p-4 bg-black">
               <div className="flex flex-wrap gap-2 items-center justify-between mb-2">
                 <div className="text-xs font-bold text-[#00f5d4] uppercase">
-                  STEP 2: RUN SQL IN SUPABASE SQL EDITOR
+                  STEP 2: TABLES (AUTO-CREATED ON FIRST REQUEST, OR RUN IN PSQL)
                 </div>
                 <button
                   onClick={copySqlToClipboard}
@@ -1056,7 +1092,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`}
                 </button>
               </div>
               <p className="text-xs text-gray-300 mb-3">
-                Open Supabase Dashboard → <strong>SQL Editor</strong>, paste this script, and click <strong>Run</strong>:
+                Tables are created automatically when the app connects, or you can run this script directly in <strong>psql</strong>:
               </p>
               <pre className="bg-neutral-950 p-4 text-xs border border-[#FF7FEC]/30 overflow-x-auto text-gray-200 max-h-80 leading-relaxed">
                 {SUPABASE_SETUP_SQL}
@@ -1066,14 +1102,15 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`}
             {/* Step 3: Storage Verification */}
             <div className="border border-[#FF7FEC]/50 p-4 bg-black">
               <div className="text-xs font-bold text-[#00f5d4] uppercase mb-2">
-                STEP 3: STORAGE BUCKETS
+                STEP 3: LOCAL MEDIA STORAGE
               </div>
               <p className="text-xs text-gray-300">
-                The SQL script above automatically creates two public storage buckets:
+                Uploaded files are stored under <code className="text-[#FF7FEC]">UPLOAD_DIR</code> (default <code className="text-[#FF7FEC]">./uploads</code>) and streamed via <code className="text-[#FF7FEC]">/api/media/...</code>:
               </p>
               <ul className="text-xs text-gray-300 list-disc list-inside mt-2 space-y-1">
-                <li><code className="text-[#FF7FEC]">songs-audio</code>: stores uploaded audio files (.mp3, .wav)</li>
-                <li><code className="text-[#FF7FEC]">songs-covers</code>: stores album and CD artwork (.jpg, .png)</li>
+                <li><code className="text-[#FF7FEC]">songs-audio/</code>: uploaded audio files (.mp3, .wav, .m4a) with HTTP Range streaming</li>
+                <li><code className="text-[#FF7FEC]">songs-covers/</code>: album and CD artwork (.jpg, .png, .webp)</li>
+                <li><code className="text-[#FF7FEC]">memories/</code>: monthly memory gallery photos</li>
               </ul>
             </div>
           </div>
@@ -1112,61 +1149,36 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...`}
   );
 }
 
-const SUPABASE_SETUP_SQL = `-- 1. Create Songs Database Table
+const SUPABASE_SETUP_SQL = `-- 1. Songs table
 CREATE TABLE IF NOT EXISTS public.songs (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   title TEXT NOT NULL,
   artist TEXT NOT NULL,
-  album TEXT DEFAULT '',
-  year TEXT DEFAULT '',
-  duration INTEGER DEFAULT 0,
+  album TEXT NOT NULL DEFAULT '',
+  year TEXT NOT NULL DEFAULT '',
+  duration INTEGER NOT NULL DEFAULT 0,
   playlist_key TEXT NOT NULL DEFAULT '123',
   audio_url TEXT NOT NULL,
-  artwork_url TEXT DEFAULT '',
-  lyrics TEXT DEFAULT '',
-  links JSONB DEFAULT '{}'::jsonb
+  artwork_url TEXT NOT NULL DEFAULT '',
+  lyrics TEXT NOT NULL DEFAULT '',
+  links JSONB NOT NULL DEFAULT '{}'::jsonb
 );
 
--- 2. Enable Row Level Security (RLS)
-ALTER TABLE public.songs ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS songs_playlist_created_idx
+  ON public.songs (playlist_key, created_at DESC);
 
--- 3. Create Public Read and Insert Policies for songs
-CREATE POLICY "Allow public read on songs"
-  ON public.songs FOR SELECT
-  USING (true);
+-- 2. Memories table
+CREATE TABLE IF NOT EXISTS public.memories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  month TEXT NOT NULL CHECK (month ~ '^202[567]-(0[1-9]|1[0-2])$' AND month >= '2025-12' AND month <= '2027-01'),
+  title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 120),
+  caption TEXT NOT NULL DEFAULT '' CHECK (length(caption) <= 1000),
+  image_url TEXT NOT NULL,
+  storage_path TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
-CREATE POLICY "Allow public insert on songs"
-  ON public.songs FOR INSERT
-  WITH CHECK (true);
-
-CREATE POLICY "Allow public delete on songs"
-  ON public.songs FOR DELETE
-  USING (true);
-
--- 4. Create Public Storage Buckets
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('songs-audio', 'songs-audio', true)
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('songs-covers', 'songs-covers', true)
-ON CONFLICT (id) DO NOTHING;
-
--- 5. Storage Access Policies
-CREATE POLICY "Allow public upload to songs-audio"
-  ON storage.objects FOR INSERT
-  WITH CHECK (bucket_id = 'songs-audio');
-
-CREATE POLICY "Allow public read from songs-audio"
-  ON storage.objects FOR SELECT
-  USING (bucket_id = 'songs-audio');
-
-CREATE POLICY "Allow public upload to songs-covers"
-  ON storage.objects FOR INSERT
-  WITH CHECK (bucket_id = 'songs-covers');
-
-CREATE POLICY "Allow public read from songs-covers"
-  ON storage.objects FOR SELECT
-  USING (bucket_id = 'songs-covers');
+CREATE INDEX IF NOT EXISTS memories_month_idx
+  ON public.memories (month, created_at);
 `;

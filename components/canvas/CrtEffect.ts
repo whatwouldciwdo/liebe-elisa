@@ -31,19 +31,19 @@ export const CrtShader = {
     vec4 crtEffect(vec2 uv, sampler2D tex, vec2 resolution) {
       vec2 distortedUV = uv;
 
-      // Horizontal micro-jitter scan
-      distortedUV = vec2(distortedUV.x + crtRand(uTime + distortedUV.y) * 0.00065, distortedUV.y);
+      // Subtle horizontal micro-jitter scan (reduced for crisp text legibility)
+      distortedUV = vec2(distortedUV.x + crtRand(uTime + distortedUV.y) * 0.0002, distortedUV.y);
 
       vec4 color = texture2D(tex, distortedUV);
 
-      // Chromatic aberration (RGB shift split)
-      float caAmount = 0.0018;
+      // Gentle chromatic aberration (RGB shift split)
+      float caAmount = 0.00075;
       vec2 caDir = normalize(distortedUV - 0.5);
       vec2 caOff = caDir * caAmount;
       color.r = texture2D(tex, distortedUV + caOff).r;
       color.b = texture2D(tex, distortedUV - caOff).b;
 
-      // Phosphor RGB subpixel striping
+      // Subtle phosphor RGB subpixel striping
       vec3 rgb = vec3(0.2, 0.2, 0.2);
       float pp = mod(floor(uv.x * resolution.x), 3.0);
       if (pp < 0.5) {
@@ -53,17 +53,17 @@ export const CrtShader = {
       } else {
         rgb.b = 1.0;
       }
-      color.rgb = mix(mix(color.rgb, color.rgb * rgb * 1.3, 0.3), color.rgb, 0.7);
+      color.rgb = mix(mix(color.rgb, color.rgb * rgb * 1.3, 0.22), color.rgb, 0.75);
 
-      // Clean CRT scanline mask (without darkening top header)
+      // Light CRT scanline mask (preserves text readability)
       vec3 mask = vec3(int(clamp(mod(gl_FragCoord.y, 4.0), 0.0, 1.0)));
-      color.rgb = mix(color.rgb * mask, color.rgb, 0.90);
+      color.rgb = mix(color.rgb * mask, color.rgb, 0.93);
 
       return color;
     }
 
     void main() {
-      vec2 uv = vec2(vUv.x + crtRand(uTime + vUv.y) * 0.0004, vUv.y);
+      vec2 uv = vec2(vUv.x + crtRand(uTime + vUv.y) * 0.00012, vUv.y);
       vec4 color = crtEffect(uv, tDiffuse, uResolution);
       gl_FragColor = color;
     }
