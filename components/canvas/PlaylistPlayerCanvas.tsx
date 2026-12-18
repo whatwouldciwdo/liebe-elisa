@@ -12,6 +12,7 @@ import {
 import { sound } from '@/lib/audio';
 import SyncedLyricsModal from '@/components/modals/SyncedLyricsModal';
 import TrackInfoOverlay from '@/components/player/TrackInfoOverlay';
+import PlaylistOnboardingCard from '@/components/player/PlaylistOnboardingCard';
 
 // Fine analog 35mm film grain shader matching Ausify's playlist player backdrop
 // Zero horizontal jitter, zero chromatic aberration blur, zero harsh CRT scanlines
@@ -95,6 +96,7 @@ export default function PlaylistPlayerCanvas({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isLyricsModalOpen, setIsLyricsModalOpen] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(true);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
 
   const likedTracksRef = useRef(likedTracks);
@@ -129,6 +131,26 @@ export default function PlaylistPlayerCanvas({
     if (!viewport.width || !viewport.height) return null;
     return computePlayerLayout(viewport.width, viewport.height);
   }, [viewport.width, viewport.height]);
+
+  const onboardingMetrics = useMemo(() => {
+    if (!overlayLayout) return null;
+    const topLimit = overlayLayout.backY + 24;
+    const bottomLimit = overlayLayout.controlsY - 22;
+    const maxHeight = Math.max(248, bottomLimit - topLimit);
+    const effectiveSize = Math.max(
+      248,
+      Math.min(overlayLayout.isMobile ? 316 : 348, Math.floor(maxHeight))
+    );
+    const centerY = Math.round(
+      Math.max(topLimit + effectiveSize / 2, bottomLimit - effectiveSize / 2)
+    );
+    return { centerY, maxHeight };
+  }, [overlayLayout]);
+
+  // Reset 2-step onboarding card whenever user enters a different playlist
+  useEffect(() => {
+    setShowOnboarding(true);
+  }, [playlist.id]);
 
   // Sync liked tracks
   useEffect(() => {
@@ -574,12 +596,23 @@ export default function PlaylistPlayerCanvas({
       <canvas ref={canvasRef} className="block w-full h-full" />
 
       {/* Razor-Sharp Native HTML + SVG Track Title, Artist & 6 Streaming Service Logos */}
-      {overlayLayout && currentTrack && playlist.tracks.length > 0 && (
+      {overlayLayout && currentTrack && playlist.tracks.length > 0 && !showOnboarding && (
         <TrackInfoOverlay
           track={currentTrack}
           top={overlayLayout.stackTop}
           isMobile={overlayLayout.isMobile}
           showStreamIcons={overlayLayout.showStreamIcons}
+        />
+      )}
+
+      {/* 2-Step Neon Acid-Yellow Onboarding Sticker Card (Matches Ausify Player Intro) */}
+      {overlayLayout && onboardingMetrics && playlist.tracks.length > 0 && (
+        <PlaylistOnboardingCard
+          isOpen={showOnboarding}
+          onComplete={() => setShowOnboarding(false)}
+          centerY={onboardingMetrics.centerY}
+          maxHeight={onboardingMetrics.maxHeight}
+          isMobile={overlayLayout.isMobile}
         />
       )}
 
