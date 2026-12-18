@@ -80,6 +80,7 @@ export class PlaylistPlayerRenderer {
 
   // Assets
   public logoImage: HTMLImageElement | null = null;
+  public logoLoadError = false;
   public streamingImages: Map<string, HTMLImageElement> = new Map();
   public controlImages: Map<string, HTMLImageElement> = new Map();
   public artworkCache: Map<string, HTMLImageElement> = new Map();
@@ -109,10 +110,11 @@ export class PlaylistPlayerRenderer {
     this.hudCtx = this.hudCanvas.getContext('2d')!;
 
     if (typeof window !== 'undefined') {
-      // 1. Logo
+      // 1. Logo (#031)
       const imgLogo = new Image();
-      imgLogo.src = '/logo-pack.png';
+      imgLogo.src = '/logo-pack.png?v=031';
       imgLogo.onload = () => { this.logoImage = imgLogo; };
+      imgLogo.onerror = () => { this.logoLoadError = true; };
 
       // 2. Streaming icons
       STREAMING_SERVICES.forEach((svc) => {
@@ -338,10 +340,14 @@ export class PlaylistPlayerRenderer {
         logoH
       );
       hudCtx.restore();
-    } else {
+    } else if (this.logoLoadError) {
+      hudCtx.save();
+      hudCtx.textAlign = 'left';
+      hudCtx.textBaseline = 'middle';
       hudCtx.fillStyle = '#FF7FEC';
       hudCtx.font = isMobile ? 'bold 16px monospace' : 'bold 20px monospace';
-      hudCtx.fillText('#AUSIFY', margin, logoY + (isMobile ? 18 : 22));
+      hudCtx.fillText('#031', margin, logoY + logoH / 2);
+      hudCtx.restore();
     }
 
     // Top Right: WHAT IS AUSIFY?

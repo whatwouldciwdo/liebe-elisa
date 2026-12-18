@@ -61,6 +61,12 @@ export default function RootLayout({
           type="font/ttf"
           crossOrigin="anonymous"
         />
+        <link
+          rel="preload"
+          href="/logo-pack.png?v=031"
+          as="image"
+          type="image/png"
+        />
       </head>
       <body className="w-full h-full h-[100dvh] overflow-hidden bg-black text-white">
         {children}

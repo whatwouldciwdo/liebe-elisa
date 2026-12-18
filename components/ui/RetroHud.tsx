@@ -38,10 +38,10 @@ export default function RetroHud({
           className="pointer-events-auto cursor-pointer group flex items-center gap-2"
         >
           <div className="relative font-black text-2xl md:text-3xl tracking-tighter uppercase text-[#ff4bb6] drop-shadow-[0_0_10px_#ff2a8d]">
-            <span className="relative z-10">#AUSIFY</span>
+            <span className="relative z-10">#031</span>
             {/* Cyan glitch shadow layer */}
             <span className="absolute -top-[1px] -left-[2px] text-[#00f5d4] opacity-80 blur-[0.5px] group-hover:-translate-x-1 group-hover:translate-y-0.5 transition-transform">
-              #AUSIFY
+              #031
             </span>
           </div>
         </div>

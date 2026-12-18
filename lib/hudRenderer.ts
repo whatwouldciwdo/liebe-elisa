@@ -375,6 +375,7 @@ export class HudRenderer {
 
   public assetsLoaded = {
     logo: false,
+    logoError: false,
     daily: false,
     vibe: false,
     credit: false,
@@ -441,12 +442,15 @@ export class HudRenderer {
     };
 
     if (typeof window !== 'undefined') {
-      // 1. Logo sprite sheet
+      // 1. Logo sprite sheet (#031)
       const imgLogo = new Image();
-      imgLogo.src = '/logo-pack.png';
+      imgLogo.src = '/logo-pack.png?v=031';
       imgLogo.onload = () => {
         this.logoImage = imgLogo;
         this.assetsLoaded.logo = true;
+      };
+      imgLogo.onerror = () => {
+        this.assetsLoaded.logoError = true;
       };
 
       // 2. Official Daily CD (Choose a Letter)
@@ -591,10 +595,14 @@ export class HudRenderer {
         logoH
       );
       ctx.restore();
-    } else {
+    } else if (this.assetsLoaded.logoError) {
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ff7fec';
       ctx.font = 'bold 22px monospace';
-      ctx.fillText('#AUSIFY', margin, logoY + 24);
+      ctx.fillText('#031', margin, logoY + logoH / 2);
+      ctx.restore();
     }
 
     // ==========================================================
