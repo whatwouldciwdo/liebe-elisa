@@ -657,14 +657,21 @@ export class PlaylistPlayerRenderer {
       };
 
       const isLrcHover = this.hoveredElement === 'lyricsBox';
-      const accent = hasLyrics ? '#00f5d4' : '#FF7FEC';
-      hudCtx.fillStyle = isLrcHover ? accent : 'rgba(0, 0, 0, 0.7)';
-      hudCtx.fillRect(lrcBoxX, lrcBoxY, lrcBoxW, lrcBoxH);
-      hudCtx.strokeStyle = isLrcHover ? accent : 'rgba(255, 255, 255, 0.45)';
+      const accent = hasLyrics ? '#d7fa02' : '#FF7FEC';
+      const lrcRadius = 8;
+      hudCtx.fillStyle = isLrcHover ? accent : 'rgba(0, 0, 0, 0.72)';
+      hudCtx.strokeStyle = isLrcHover ? accent : (hasLyrics ? 'rgba(215, 250, 2, 0.75)' : 'rgba(255, 127, 236, 0.6)');
       hudCtx.lineWidth = 1;
-      hudCtx.strokeRect(lrcBoxX + 0.5, lrcBoxY + 0.5, lrcBoxW - 1, lrcBoxH - 1);
+      hudCtx.beginPath();
+      if (typeof hudCtx.roundRect === 'function') {
+        hudCtx.roundRect(lrcBoxX + 0.5, lrcBoxY + 0.5, lrcBoxW - 1, lrcBoxH - 1, lrcRadius);
+      } else {
+        hudCtx.rect(lrcBoxX + 0.5, lrcBoxY + 0.5, lrcBoxW - 1, lrcBoxH - 1);
+      }
+      hudCtx.fill();
+      hudCtx.stroke();
 
-      hudCtx.fillStyle = isLrcHover ? '#000000' : (hasLyrics ? '#FFFFFF' : 'rgba(255, 255, 255, 0.85)');
+      hudCtx.fillStyle = isLrcHover ? '#000000' : (hasLyrics ? '#d7fa02' : '#FF7FEC');
       hudCtx.textAlign = 'center';
       hudCtx.textBaseline = 'middle';
       hudCtx.fillText(lrcText, Math.round(lrcBoxX + lrcBoxW / 2), Math.round(lrcBoxY + lrcBoxH / 2));

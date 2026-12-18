@@ -150,3 +150,57 @@ body:has(.dashboard) {
   will-change: transform;
   animation: likeMarquee 16s linear infinite;
 }
+
+@keyframes cdSlowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-cd-spin {
+  animation: cdSlowSpin 12s linear infinite;
+}
+
+.animate-cd-spin-paused {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-cd-spin {
+    animation: none;
+  }
+}
+
+.lyrics-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+.lyrics-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #d7fa02;
+  border: 1.5px solid #000000;
+  cursor: pointer;
+}
+
+.lyrics-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #d7fa02;
+  border: 1.5px solid #000000;
+  cursor: pointer;
+}
+
+.lyrics-range:focus-visible {
+  outline: 2px solid #d7fa02;
+  outline-offset: 4px;
+}

@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useMemo } from 'react';
-import { parseLRC, getActiveLyricIndex, formatLrcTimestamp } from '@/lib/lyrics';
+import Link from 'next/link';
+import { parseLRC, getActiveLyricIndex } from '@/lib/lyrics';
 import { sound } from '@/lib/audio';
-import { X, Play, Pause, RotateCcw, RotateCw, Music2, Sparkles } from 'lucide-react';
 
 interface SyncedLyricsModalProps {
   isOpen: boolean;
@@ -19,6 +19,125 @@ interface SyncedLyricsModalProps {
   onTogglePlay: () => void;
 }
 
+const MONO_STACK =
+  'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+
+function formatSeconds(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function PixelPlayIcon() {
+  return (
+    <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true">
+      <polygon points="1,0 12,7 1,14" />
+    </svg>
+  );
+}
+
+function PixelPauseIcon() {
+  return (
+    <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true">
+      <rect x="1" y="1" width="3.5" height="12" />
+      <rect x="7.5" y="1" width="3.5" height="12" />
+    </svg>
+  );
+}
+
+function PixelRewindIcon() {
+  return (
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor" aria-hidden="true">
+      <polygon points="8,0 1,6 8,12" />
+      <polygon points="15,0 8,6 15,12" />
+    </svg>
+  );
+}
+
+function PixelForwardIcon() {
+  return (
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor" aria-hidden="true">
+      <polygon points="1,0 8,6 1,12" />
+      <polygon points="8,0 15,6 8,12" />
+    </svg>
+  );
+}
+
+function PixelNoteIcon() {
+  return (
+    <svg
+      width="24"
+      height="26"
+      viewBox="0 0 12 13"
+      fill="currentColor"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+    >
+      <rect x="4" y="1" width="7" height="2" />
+      <rect x="4" y="3" width="1.5" height="7" />
+      <rect x="9.5" y="3" width="1.5" height="6" />
+      <rect x="1" y="9" width="4.5" height="3" />
+      <rect x="6.5" y="8" width="4.5" height="3" />
+    </svg>
+  );
+}
+
+function SpinningCdDisc({
+  artworkUrl,
+  trackTitle,
+  isPlaying,
+  sizeClass,
+  pxSize,
+}: {
+  artworkUrl?: string;
+  trackTitle: string;
+  isPlaying: boolean;
+  sizeClass: string;
+  pxSize: number;
+}) {
+  return (
+    <div
+      className={`relative shrink-0 rounded-full overflow-hidden border border-white/35 ${sizeClass} animate-cd-spin ${
+        isPlaying ? '' : 'animate-cd-spin-paused'
+      }`}
+      style={{
+        background:
+          'conic-gradient(from 30deg, #5c5c66, #7a7a85, #5d7874, #846a82, #4d4d56, #74747e, #647c70, #5c5c66)',
+      }}
+    >
+      {artworkUrl ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={artworkUrl}
+          alt={`${trackTitle || 'Track'} cover disc`}
+          width={pxSize}
+          height={pxSize}
+          className="h-full w-full object-cover"
+        />
+      ) : null}
+
+      {/* Glossy disc sheen */}
+      <div
+        className="pointer-events-none absolute inset-0 rounded-full"
+        style={{
+          background:
+            'linear-gradient(135deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 45%, rgba(255,127,236,0.08) 75%, rgba(255,255,255,0.14) 100%)',
+        }}
+      />
+
+      {/* Realistic translucent acrylic CD center hub & spindle hole (reused from player canvas) */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className="flex h-[30%] w-[30%] items-center justify-center rounded-full border border-white/50 bg-neutral-400/25">
+          <div className="flex h-[68%] w-[68%] items-center justify-center rounded-full border border-white/25 bg-black/55">
+            <div className="h-[52%] w-[52%] rounded-full border border-white/40 bg-[#0a090c]" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SyncedLyricsModal({
   isOpen,
   onClose,
@@ -32,193 +151,466 @@ export default function SyncedLyricsModal({
   onSeek,
   onTogglePlay,
 }: SyncedLyricsModalProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const activeLineRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const activeLineRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Parse LRC lyrics
   const { isSynced, lines } = useMemo(() => {
     return parseLRC(lyricsText || '');
   }, [lyricsText]);
 
-  // Current active line index
   const activeIndex = useMemo(() => {
     if (!isSynced) return -1;
     return getActiveLyricIndex(lines, currentTime);
   }, [isSynced, lines, currentTime]);
 
-  // Auto-scroll to center active lyric line
+  // Move keyboard focus into the dialog when opened
   useEffect(() => {
-    if (!isOpen || activeIndex < 0 || !activeLineRef.current || !containerRef.current) return;
+    if (isOpen) {
+      closeButtonRef.current?.focus();
+    }
+  }, [isOpen]);
 
+  // Auto-scroll active synced line into comfortable center view
+  useEffect(() => {
+    if (!isOpen || activeIndex < 0 || !activeLineRef.current || !scrollRef.current) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     activeLineRef.current.scrollIntoView({
-      behavior: 'smooth',
+      behavior: prefersReduced ? 'auto' : 'smooth',
       block: 'center',
     });
   }, [activeIndex, isOpen]);
 
+  // Keyboard navigation while dialog is open (captures before player canvas)
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.playClick();
+        onClose();
+        return;
+      }
+
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'A') return;
+
+      if (e.key === ' ' || e.key === 'k') {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.playClick();
+        onTogglePlay();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.playClick();
+        onSeek(Math.max(0, currentTime - 5));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        sound.playClick();
+        onSeek(duration > 0 ? Math.min(duration, currentTime + 5) : currentTime + 5);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, onClose, onTogglePlay, onSeek, currentTime, duration]);
+
   if (!isOpen) return null;
 
-  const formatSeconds = (sec: number) => {
-    if (isNaN(sec) || sec < 0) return '0:00';
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  };
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const clampedTime = safeDuration > 0 ? Math.min(safeDuration, Math.max(0, currentTime)) : 0;
+  const progressPercent = safeDuration > 0 ? (clampedTime / safeDuration) * 100 : 0;
 
-  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const renderTransportControls = (compact: boolean) => (
+    <div className={compact ? 'space-y-3' : 'space-y-3.5'}>
+      {/* Accessible Native Range Scrubber */}
+      <div className="space-y-1.5">
+        <div className="relative flex h-6 items-center">
+          <div className="pointer-events-none h-[6px] w-full rounded-full border border-[#FF7FEC]/60 bg-black overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#FF7FEC]"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={safeDuration > 0 ? safeDuration : 1}
+            step={0.25}
+            value={clampedTime}
+            disabled={safeDuration <= 0}
+            aria-label="Seek track position"
+            onChange={(e) => {
+              const nextSec = parseFloat(e.target.value);
+              if (Number.isFinite(nextSec) && safeDuration > 0) {
+                onSeek(nextSec);
+              }
+            }}
+            className={`lyrics-range absolute inset-0 h-full w-full ${
+              safeDuration > 0 ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'
+            }`}
+          />
+        </div>
+        <div
+          className="flex items-center justify-between text-[11px] tabular-nums text-[#a69ba4]"
+          style={{ fontFamily: MONO_STACK }}
+        >
+          <span>{formatSeconds(clampedTime)}</span>
+          <span>{formatSeconds(safeDuration)}</span>
+        </div>
+      </div>
+
+      {/* Rounded Retro Player Transport Controls */}
+      <div className="flex items-center justify-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            sound.playClick();
+            onSeek(Math.max(0, clampedTime - 5));
+          }}
+          disabled={safeDuration <= 0}
+          aria-label="Rewind 5 seconds"
+          title="Rewind 5s"
+          className="flex h-11 min-w-[54px] items-center justify-center gap-1 rounded-xl border border-[#FF7FEC] bg-black px-3 text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+          style={{ fontFamily: MONO_STACK }}
+        >
+          <PixelRewindIcon />
+          <span className="text-[11px] font-semibold">5s</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            sound.playClick();
+            onTogglePlay();
+          }}
+          aria-label={isPlaying ? 'Pause track' : 'Play track'}
+          className={`flex h-11 flex-1 max-w-[148px] items-center justify-center gap-2 rounded-full border px-4 text-xs font-semibold uppercase tracking-[0.12em] transition-colors duration-150 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02] ${
+            isPlaying
+              ? 'border-[#d7fa02] bg-[#d7fa02] text-black hover:bg-white hover:border-white'
+              : 'border-[#FF7FEC] bg-[#FF7FEC] text-black hover:bg-white hover:border-white'
+          }`}
+          style={{ fontFamily: MONO_STACK }}
+        >
+          {isPlaying ? <PixelPauseIcon /> : <PixelPlayIcon />}
+          <span>{isPlaying ? 'PAUSE' : 'PLAY'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            sound.playClick();
+            onSeek(safeDuration > 0 ? Math.min(safeDuration, clampedTime + 5) : clampedTime + 5);
+          }}
+          disabled={safeDuration <= 0}
+          aria-label="Forward 5 seconds"
+          title="Forward 5s"
+          className="flex h-11 min-w-[54px] items-center justify-center gap-1 rounded-xl border border-[#FF7FEC] bg-black px-3 text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+          style={{ fontFamily: MONO_STACK }}
+        >
+          <span className="text-[11px] font-semibold">5s</span>
+          <PixelForwardIcon />
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 md:p-6 bg-black/85 backdrop-blur-md font-mono select-none">
-      {/* CRT Scanline Overlay */}
-      <div className="absolute inset-0 pointer-events-none crt-lines opacity-30 z-10" />
-
-      <div className="relative w-full max-w-2xl bg-black border-2 border-[#FF7FEC] shadow-[0_0_35px_rgba(255,127,236,0.35)] flex flex-col h-[92vh] max-h-[750px] z-20 overflow-hidden">
-        {/* ========================================================== */}
-        {/* HEADER: Track Title, Artist, and Close */}
-        {/* ========================================================== */}
-        <div className="p-4 md:p-5 border-b border-[#FF7FEC] bg-black/90 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3 overflow-hidden">
-            {artworkUrl ? (
-              <div className="w-12 h-12 border border-[#FF7FEC] shrink-0 overflow-hidden bg-neutral-900">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={artworkUrl} alt={trackTitle} className="w-full h-full object-cover" />
-              </div>
-            ) : (
-              <div className="w-12 h-12 border border-[#FF7FEC] shrink-0 flex items-center justify-center text-[#00f5d4]">
-                <Music2 className="w-6 h-6" />
-              </div>
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 md:p-6 select-none"
+      onClick={() => {
+        sound.playClick();
+        onClose();
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lyrics-modal-title"
+    >
+      {/* CD Liner-Note Booklet Container */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex h-[92dvh] sm:h-[86dvh] sm:max-h-[700px] w-full max-w-[840px] flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border-t sm:border border-[#FF7FEC] bg-[#0a090c] text-white shadow-[0_24px_70px_rgba(0,0,0,0.9)]"
+      >
+        <span id="lyrics-modal-title" className="sr-only">
+          {trackTitle ? `${trackTitle} lyrics booklet` : 'Lyrics booklet'}
+        </span>
+        {/* Top Booklet Catalog Bar */}
+        <div
+          className="flex shrink-0 items-center justify-between border-b border-[#FF7FEC]/45 bg-black px-4 py-2 sm:px-5"
+          style={{ fontFamily: MONO_STACK }}
+        >
+          <div className="flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.14em]">
+            <span className="text-[#FF7FEC]">#031</span>
+            <span className="text-[#a69ba4]" aria-hidden="true">/</span>
+            <span className="text-white">LYRICS BOOKLET</span>
+            {lines.length > 0 && isSynced && (
+              <span className="ml-1 inline-flex items-center rounded-full bg-[#d7fa02] px-2 py-0.5 text-[10px] font-bold tracking-[0.08em] text-black">
+                SYNCED
+              </span>
             )}
-            <div className="truncate">
-              <div className="text-sm md:text-base font-bold text-[#FF7FEC] tracking-wider truncate flex items-center gap-2">
-                <span>{trackTitle || 'Unknown Title'}</span>
-                {isSynced && (
-                  <span className="text-[10px] px-1.5 py-0.5 border border-[#00f5d4] text-[#00f5d4] font-normal tracking-normal flex items-center gap-1">
-                    <Sparkles className="w-2.5 h-2.5" /> SYNCED LRC
-                  </span>
-                )}
-              </div>
-              <div className="text-xs text-[#00f5d4] tracking-wide truncate mt-0.5">
-                {artistName || 'Unknown Artist'}
-              </div>
-            </div>
           </div>
 
           <button
+            ref={closeButtonRef}
+            type="button"
             onClick={() => {
               sound.playClick();
               onClose();
             }}
-            className="px-3 py-1.5 border border-[#FF7FEC] text-xs font-bold text-[#FF7FEC] hover:bg-[#FF7FEC] hover:text-black transition-colors"
+            aria-label="Close lyrics booklet"
+            className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#FF7FEC]/60 px-3.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
           >
-            ✕ CLOSE
+            <span aria-hidden="true">✕</span>
+            <span>CLOSE</span>
           </button>
         </div>
 
-        {/* ========================================================== */}
-        {/* LYRICS SCROLL AREA */}
-        {/* ========================================================== */}
-        <div
-          ref={containerRef}
-          className="flex-1 overflow-y-auto px-4 py-8 space-y-4 md:space-y-6 text-center scrollbar-none"
-        >
-          {lines.length === 0 ? (
-            <div className="py-24 text-gray-500 text-xs tracking-widest uppercase">
-              (( NO LYRICS AVAILABLE FOR THIS TRACK ))
-            </div>
-          ) : (
-            lines.map((line, idx) => {
-              const isActive = idx === activeIndex;
-              const isPast = activeIndex !== -1 && idx < activeIndex;
-
-              return (
-                <div
-                  key={idx}
-                  ref={isActive ? activeLineRef : null}
-                  onClick={() => {
-                    if (isSynced && line.time >= 0) {
-                      sound.playClick();
-                      onSeek(line.time);
-                    }
-                  }}
-                  className={`transition-all duration-300 cursor-pointer py-1.5 px-3 rounded ${
-                    isActive
-                      ? 'text-[#00f5d4] scale-105 md:scale-110 font-bold text-base md:text-xl drop-shadow-[0_0_12px_rgba(0,245,212,0.85)]'
-                      : isPast
-                      ? 'text-[#FF7FEC]/40 text-xs md:text-sm hover:text-[#FF7FEC]/80'
-                      : 'text-white/40 text-xs md:text-sm hover:text-white/80'
-                  }`}
-                >
-                  <p className="leading-relaxed">{line.text || '♪ ♪ ♪'}</p>
-                </div>
-              );
-            })
-          )}
+        {/* Mobile & Narrow Tablet Track Header (Collapses away on md+ where Left Sleeve takes over) */}
+        <div className="flex shrink-0 items-center gap-3.5 border-b border-[#FF7FEC]/35 bg-[#0e0c11] px-4 py-3 md:hidden">
+          <SpinningCdDisc
+            artworkUrl={artworkUrl}
+            trackTitle={trackTitle}
+            isPlaying={isPlaying}
+            sizeClass="h-[52px] w-[52px]"
+            pxSize={52}
+          />
+          <div className="min-w-0 flex-1">
+            <h2
+              className="truncate text-[24px] leading-[1.08] font-normal text-white"
+              style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+            >
+              {trackTitle || 'Untitled Track'}
+            </h2>
+            <p
+              className="mt-0.5 truncate text-xs font-medium text-[#FF7FEC]"
+              style={{ fontFamily: MONO_STACK }}
+            >
+              {artistName || 'Unknown Artist'}
+            </p>
+          </div>
         </div>
 
-        {/* ========================================================== */}
-        {/* FOOTER: Playback Scrubber & Mini Controls */}
-        {/* ========================================================== */}
-        <div className="p-4 border-t border-[#FF7FEC] bg-black shrink-0 space-y-3">
-          {/* Scrubber Bar */}
-          <div className="space-y-1">
+        {/* Main Responsive Spread: 1 Column on Mobile/Tablet, 2-Zone CD Booklet on Desktop (md+) */}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {/* Desktop Left CD Sleeve Column */}
+          <aside className="hidden md:flex md:w-[280px] shrink-0 flex-col justify-between border-r border-[#FF7FEC]/35 bg-[#0e0c11] p-6">
+            <div className="flex flex-col items-center text-center">
+              <div className="mt-2">
+                <SpinningCdDisc
+                  artworkUrl={artworkUrl}
+                  trackTitle={trackTitle}
+                  isPlaying={isPlaying}
+                  sizeClass="h-[156px] w-[156px]"
+                  pxSize={156}
+                />
+              </div>
+
+              <h2
+                className="mt-5 w-full break-words text-[32px] leading-[1.04] font-normal text-white"
+                style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+              >
+                {trackTitle || 'Untitled Track'}
+              </h2>
+              <p
+                className="mt-1.5 w-full truncate text-[13px] font-medium text-[#FF7FEC]"
+                style={{ fontFamily: MONO_STACK }}
+              >
+                {artistName || 'Unknown Artist'}
+              </p>
+
+              {lines.length > 0 && (
+                <p
+                  className="mt-3 text-[11px] uppercase tracking-[0.12em] text-[#a69ba4]"
+                  style={{ fontFamily: MONO_STACK }}
+                >
+                  {isSynced ? 'Tap any line to jump' : `${lines.length} lyric lines`}
+                </p>
+              )}
+            </div>
+
+            <div className="pt-5 border-t border-[#FF7FEC]/25">
+              {renderTransportControls(false)}
+            </div>
+          </aside>
+
+          {/* Right / Main Editorial Lyric Sheet */}
+          <div className="relative flex min-h-0 flex-1 flex-col bg-[#0a090c]">
+            {/* Subtle top & bottom fade edges for editorial scroll depth */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-8 bg-gradient-to-b from-[#0a090c] to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-t from-[#0a090c] to-transparent" />
+
             <div
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const clickX = e.clientX - rect.left;
-                const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-                if (duration > 0) {
-                  sound.playClick();
-                  onSeek(ratio * duration);
-                }
-              }}
-              className="w-full h-2.5 bg-neutral-900 border border-[#FF7FEC]/50 cursor-pointer relative"
+              ref={scrollRef}
+              className="flex-1 overflow-y-auto px-5 py-7 sm:px-7 md:px-9 md:py-10"
             >
-              <div
-                className="h-full bg-[#00f5d4] transition-all duration-100"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[11px] text-gray-400">
-              <span>{formatSeconds(currentTime)}</span>
-              <span>{formatSeconds(duration)}</span>
+              {lines.length === 0 ? (
+                /* Empty State reusing the stepped dotted outline motif from PlaylistOnboardingCard */
+                <div className="flex h-full min-h-[280px] flex-col items-center justify-center py-6 text-center">
+                  <div className="relative flex w-full max-w-[330px] flex-col items-center px-6 py-8">
+                    <svg
+                      viewBox="0 0 320 200"
+                      fill="none"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full"
+                      preserveAspectRatio="none"
+                    >
+                      <path
+                        d="
+                          M 56 8
+                          H 264
+                          Q 274 8 274 18
+                          V 40
+                          Q 274 48 282 48
+                          H 302
+                          Q 312 48 312 58
+                          V 142
+                          Q 312 152 302 152
+                          H 282
+                          Q 274 152 274 160
+                          V 182
+                          Q 274 192 264 192
+                          H 56
+                          Q 46 192 46 182
+                          V 160
+                          Q 46 152 38 152
+                          H 18
+                          Q 8 152 8 142
+                          V 58
+                          Q 8 48 18 48
+                          H 38
+                          Q 46 48 46 40
+                          V 18
+                          Q 46 8 56 8
+                          Z
+                        "
+                        stroke="#FF7FEC"
+                        strokeOpacity="0.6"
+                        strokeWidth="1.8"
+                        strokeDasharray="2 4.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+
+                    <div className="relative z-10 text-[#FF7FEC]">
+                      <PixelNoteIcon />
+                    </div>
+                    <h3
+                      className="relative z-10 mt-3 text-[34px] leading-[1.02] font-normal text-white"
+                      style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+                    >
+                      No lyrics <span className="italic text-[#FF7FEC]">yet.</span>
+                    </h3>
+                    <p
+                      className="relative z-10 mt-2.5 max-w-[240px] text-xs leading-relaxed text-[#b8aeb6]"
+                      style={{ fontFamily: MONO_STACK }}
+                    >
+                      Lyrics have not been added for this track yet.
+                    </p>
+                  </div>
+
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                    <Link
+                      href="/dashboard"
+                      onClick={() => {
+                        sound.playClick();
+                        onClose();
+                      }}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#FF7FEC] bg-[#FF7FEC] px-4 text-xs font-semibold uppercase tracking-[0.1em] text-black transition-colors duration-150 hover:bg-white hover:border-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+                      style={{ fontFamily: MONO_STACK }}
+                    >
+                      Add Lyrics in Dashboard
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.playClick();
+                        onClose();
+                      }}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#FF7FEC]/70 bg-black px-4 text-xs font-semibold uppercase tracking-[0.1em] text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+                      style={{ fontFamily: MONO_STACK }}
+                    >
+                      Back to Player
+                    </button>
+                  </div>
+                </div>
+              ) : isSynced ? (
+                <div className="space-y-2 pb-16 pt-4">
+                  {lines.map((line, idx) => {
+                    const isActive = idx === activeIndex;
+                    const isPast = activeIndex !== -1 && idx < activeIndex;
+                    return (
+                      <button
+                        key={`${idx}-${line.time}`}
+                        ref={isActive ? activeLineRef : null}
+                        type="button"
+                        onClick={() => {
+                          if (line.time >= 0) {
+                            sound.playClick();
+                            onSeek(line.time);
+                          }
+                        }}
+                        aria-current={isActive ? 'true' : undefined}
+                        className={`group flex w-full items-baseline gap-3.5 rounded-lg border-l-2 py-2 pl-3.5 pr-2.5 text-left transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02] ${
+                          isActive
+                            ? 'border-[#d7fa02] bg-[#d7fa02]/[0.07]'
+                            : 'border-transparent hover:border-[#FF7FEC]/70 hover:bg-white/[0.03]'
+                        }`}
+                      >
+                        <span
+                          className={`w-10 shrink-0 text-[11px] tabular-nums transition-colors ${
+                            isActive
+                              ? 'font-semibold text-[#d7fa02]'
+                              : 'text-[#a69ba4] group-hover:text-[#FF7FEC]'
+                          }`}
+                          style={{ fontFamily: MONO_STACK }}
+                        >
+                          {formatSeconds(line.time)}
+                        </span>
+                        <span
+                          className={`block break-words transition-colors ${
+                            isActive
+                              ? 'italic text-[#d7fa02] text-[clamp(1.55rem,2.6vw,2rem)] leading-[1.18]'
+                              : isPast
+                              ? 'text-[#9e8f9c] text-[clamp(1.22rem,2.1vw,1.5rem)] leading-[1.28] group-hover:text-white'
+                              : 'text-[#d9cfd8] text-[clamp(1.22rem,2.1vw,1.5rem)] leading-[1.28] group-hover:text-white'
+                          }`}
+                          style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+                        >
+                          {line.text || '♪ ♪ ♪'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-3.5 pb-12 pt-3">
+                  {lines.map((line, idx) => (
+                    <p
+                      key={idx}
+                      className="break-words text-[clamp(1.3rem,2.2vw,1.62rem)] leading-[1.3] text-[#e6dce5]"
+                      style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+                    >
+                      {line.text}
+                    </p>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
+        </div>
 
-          {/* Mini Play / Pause Buttons */}
-          <div className="flex items-center justify-center gap-4">
-            <button
-              onClick={() => {
-                sound.playClick();
-                onSeek(Math.max(0, currentTime - 5));
-              }}
-              className="p-1.5 border border-[#FF7FEC]/60 text-[#FF7FEC] hover:bg-[#FF7FEC] hover:text-black transition-colors"
-              title="Rewind 5s"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              onClick={() => {
-                sound.playClick();
-                onTogglePlay();
-              }}
-              className="px-4 py-1.5 border border-[#00f5d4] bg-[#00f5d4] text-black font-bold text-xs hover:bg-black hover:text-[#00f5d4] transition-colors flex items-center gap-1.5"
-            >
-              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              <span>{isPlaying ? 'PAUSE' : 'PLAY'}</span>
-            </button>
-
-            <button
-              onClick={() => {
-                sound.playClick();
-                onSeek(Math.min(duration, currentTime + 5));
-              }}
-              className="p-1.5 border border-[#FF7FEC]/60 text-[#FF7FEC] hover:bg-[#FF7FEC] hover:text-black transition-colors"
-              title="Forward 5s"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        {/* Mobile & Narrow Tablet Bottom Transport Bar */}
+        <div
+          className="shrink-0 border-t border-[#FF7FEC]/50 bg-black px-4 pt-3.5 md:hidden"
+          style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
+        >
+          {renderTransportControls(true)}
         </div>
       </div>
     </div>
