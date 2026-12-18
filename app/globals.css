@@ -250,7 +250,55 @@ body:has(.about-page) {
 @media (prefers-reduced-motion: reduce) {
   .animate-sticker-a,
   .animate-sticker-b,
-  .animate-sticker-c {
-    animation: none;
+  .animate-sticker-c,
+  .animate-holo-sweep,
+  .animate-envelope-float,
+  .animate-tear-spark {
+    animation: none !important;
   }
+}
+
+@keyframes holoFoilSweep {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-holo-sweep {
+  background-size: 260% 260%;
+  animation: holoFoilSweep 4.8s ease-in-out infinite;
+}
+
+@keyframes envelopeFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.animate-envelope-float {
+  animation: envelopeFloat 4.6s ease-in-out infinite;
+}
+
+@keyframes tearSparkOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 24px), var(--ty, -36px), 0) scale(0.25) rotate(var(--rot, 140deg));
+  }
+}
+
+.animate-tear-spark {
+  animation: tearSparkOut 580ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

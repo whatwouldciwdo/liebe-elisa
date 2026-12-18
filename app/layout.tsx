@@ -56,6 +56,12 @@ export default function RootLayout({
         />
         <link
           rel="preload"
+          href="/stamp-sunflower.webp"
+          as="image"
+          type="image/webp"
+        />
+        <link
+          rel="preload"
           href="/sticker-031-slime.png"
           as="image"
           type="image/png"

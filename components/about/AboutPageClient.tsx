@@ -5,6 +5,11 @@ import Link from 'next/link';
 import { sound } from '@/lib/audio';
 import PeelSticker from './PeelSticker';
 import FlowerPhysicsPile from './FlowerPhysicsPile';
+import EnvelopeIntro from './EnvelopeIntro';
+
+// Keeps envelope opened across in-app SPA navigation (/ -> /player -> /),
+// while still showing the 3D sealed envelope fresh on initial visit or reload.
+let hasOpenedEnvelopeInSession = false;
 
 // =========================================================================
 // EDITABLE CONTENT CONFIG (Elisa Birthday & 1st Anniversary — edit anytime!)
@@ -564,6 +569,7 @@ function MusicAustraliaEmblem({ line1, line2 }: { line1: string; line2: string }
 
 export default function AboutPageClient() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showEnvelope, setShowEnvelope] = useState(!hasOpenedEnvelopeInSession);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -592,6 +598,18 @@ export default function AboutPageClient() {
 
   return (
     <div className="about-page relative min-h-[100dvh] w-full bg-black text-white selection:bg-[#e6fb2b] selection:text-black">
+      {/* 3D Sealed Envelope Opening Experience with Holographic #031 Tear-Open Seal */}
+      <EnvelopeIntro
+        isOpen={showEnvelope}
+        onFinish={() => {
+          hasOpenedEnvelopeInSession = true;
+          setShowEnvelope(false);
+        }}
+        stickerSrc={cfg.brandStickerSrc}
+        recipient="Elisa"
+        sender="Zuppy"
+      />
+
       {/* Subtle monochrome film-grain atmosphere across the page */}
       <div
         className="pointer-events-none fixed inset-0 z-10 opacity-[0.045]"
@@ -760,6 +778,19 @@ export default function AboutPageClient() {
                     {item.label}
                   </Link>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    setMenuOpen(false);
+                    hasOpenedEnvelopeInSession = false;
+                    setShowEnvelope(true);
+                  }}
+                  className="py-2 text-left text-3xl text-[#daff00] transition-colors hover:text-white cursor-pointer"
+                  style={{ fontFamily: SERIF_FONT }}
+                >
+                  REPLAY ENVELOPE
+                </button>
               </nav>
             </div>
 
@@ -834,14 +865,6 @@ export default function AboutPageClient() {
               />
             </div>
 
-            {/* Subtle Eyebrow */}
-            <p
-              className="relative z-10 mb-4 sm:mb-6 text-center text-[11px] sm:text-[12.5px] font-semibold uppercase tracking-[0.24em] text-[#FF7FEC]"
-              style={{ fontFamily: MONO_FONT }}
-            >
-              {cfg.heroEyebrow}
-            </p>
-
             {/* Giant Monumental 2-Line Instrument Serif Greeting */}
             <h1
               className="pointer-events-none relative z-10 flex flex-col items-center select-none text-center font-normal text-white"
@@ -869,14 +892,6 @@ export default function AboutPageClient() {
               </span>
             </h1>
           </div>
-
-          {/* Subtle Scroll Whisper */}
-          <span
-            className="relative z-10 mt-6 text-[11px] uppercase tracking-[0.2em] text-white/55"
-            style={{ fontFamily: MONO_FONT }}
-          >
-            SCROLL TO READ ↓
-          </span>
 
           {/* Sticker 3: Floating Bottom-Right Corner Angled Sticker */}
           <div className="absolute -right-10 sm:-right-8 bottom-[3%] sm:bottom-[5%] z-20 w-[180px] sm:w-[275px] md:w-[345px] lg:w-[400px] aspect-[1035/376] animate-sticker-c">
