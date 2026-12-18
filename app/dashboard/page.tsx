@@ -22,11 +22,8 @@ import {
   Pause,
   Trash2,
   FileText,
-  Copy,
-  Check,
   ExternalLink,
   AlertCircle,
-  Database,
   Disc,
   ListMusic,
   PlusCircle,
@@ -41,7 +38,7 @@ const PLAYLIST_LETTERS = [
 ];
 
 export default function DashboardPage() {
-  const [activeTab, setActiveTab] = useState<'add' | 'library' | 'setup' | 'memories'>('add');
+  const [activeTab, setActiveTab] = useState<'add' | 'library' | 'memories'>('add');
 
   // PostgreSQL track library state
   const [songs, setSongs] = useState<DbSong[]>([]);
@@ -83,8 +80,6 @@ export default function DashboardPage() {
   // Upload progress & status
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null);
-
-  const [copiedSql, setCopiedSql] = useState(false);
 
   // LRC file input & audio preview ref for stamping
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -396,13 +391,6 @@ export default function DashboardPage() {
     }
   };
 
-  const copySqlToClipboard = () => {
-    sound.playClick();
-    navigator.clipboard.writeText(SUPABASE_SETUP_SQL);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 2500);
-  };
-
   const filteredSongs = songs.filter((s) => {
     const matchQuery =
       s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -506,20 +494,6 @@ export default function DashboardPage() {
             [ TRACK LIBRARY {songs.length > 0 && `(${songs.length})`} ]
           </button>
 
-          <button
-            onClick={() => {
-              sound.playClick();
-              setActiveTab('setup');
-            }}
-            className={`px-5 py-3 text-xs md:text-sm font-bold tracking-wider flex items-center gap-2 transition-colors whitespace-nowrap ${
-              activeTab === 'setup'
-                ? 'bg-[#FF7FEC] text-black border-t border-l border-r border-[#FF7FEC]'
-                : 'text-[#FF7FEC] hover:bg-[#FF7FEC]/10'
-            }`}
-          >
-            <Database className="w-4 h-4" />
-            [ SQL & SETUP GUIDE ]
-          </button>
           <button onClick={() => { sound.playClick(); setActiveTab('memories'); }}
             className={`px-5 py-3 text-xs md:text-sm font-bold tracking-wider whitespace-nowrap ${activeTab === 'memories' ? 'bg-[#FF7FEC] text-black' : 'text-[#FF7FEC] hover:bg-[#FF7FEC]/10'}`}>
             [ MEMORIES ]
@@ -927,12 +901,6 @@ export default function DashboardPage() {
                 <AlertCircle className="w-8 h-8 mx-auto mb-2 text-yellow-400" />
                 <div className="font-bold text-sm mb-1">POSTGRESQL CONNECTION REQUIRED</div>
                 <div>{dbError || 'Configure DATABASE_URL in .env.local and ensure PostgreSQL is running.'}</div>
-                <button
-                  onClick={() => setActiveTab('setup')}
-                  className="mt-4 px-4 py-2 border border-yellow-400 text-yellow-300 hover:bg-yellow-400 hover:text-black font-bold uppercase transition-colors"
-                >
-                  Go to SQL & Setup Guide
-                </button>
               </div>
             ) : isLoadingSongs ? (
               <div className="py-12 text-center text-xs tracking-widest animate-pulse text-[#00f5d4]">
@@ -1047,74 +1015,6 @@ export default function DashboardPage() {
             )}
           </div>
         )}
-
-        {/* ========================================================== */}
-        {/* TAB 3: SQL & SETUP GUIDE */}
-        {/* ========================================================== */}
-        {activeTab === 'setup' && (
-          <div className="border border-[#FF7FEC] bg-black p-5 md:p-8 space-y-6">
-            <div>
-              <h2 className="text-base md:text-lg font-bold tracking-wider text-[#FF7FEC]">
-                POSTGRESQL SETUP & CONFIGURATION
-              </h2>
-              <p className="text-xs text-[#00f5d4] mt-1">
-                Follow these 3 simple steps to connect PostgreSQL and persistent local upload storage.
-              </p>
-            </div>
-
-            {/* Step 1: Environment Variables */}
-            <div className="border border-[#FF7FEC]/50 p-4 bg-black">
-              <div className="text-xs font-bold text-[#00f5d4] uppercase mb-2">
-                STEP 1: ADD DATABASE_URL TO .env.local
-              </div>
-              <p className="text-xs text-gray-300 mb-3">
-                In your project root directory, create or edit{' '}
-                <code className="text-[#FF7FEC]">.env.local</code> (quote values containing <code className="text-[#FF7FEC]">#</code>):
-              </p>
-              <pre className="bg-neutral-950 p-3 text-xs border border-[#FF7FEC]/30 overflow-x-auto text-[#00f5d4]">
-{`DATABASE_URL="postgresql://admin:your-password@127.0.0.1:5432/app_db"
-UPLOAD_DIR=/home/ubuntu/liebe-uploads`}
-              </pre>
-            </div>
-
-            {/* Step 2: SQL Script */}
-            <div className="border border-[#FF7FEC]/50 p-4 bg-black">
-              <div className="flex flex-wrap gap-2 items-center justify-between mb-2">
-                <div className="text-xs font-bold text-[#00f5d4] uppercase">
-                  STEP 2: TABLES (AUTO-CREATED ON FIRST REQUEST, OR RUN IN PSQL)
-                </div>
-                <button
-                  onClick={copySqlToClipboard}
-                  className="px-3 py-1 border border-[#FF7FEC] text-xs hover:bg-[#FF7FEC] hover:text-black transition-colors flex items-center gap-1.5 font-bold"
-                >
-                  {copiedSql ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedSql ? 'COPIED!' : 'COPY SQL'}
-                </button>
-              </div>
-              <p className="text-xs text-gray-300 mb-3">
-                Tables are created automatically when the app connects, or you can run this script directly in <strong>psql</strong>:
-              </p>
-              <pre className="bg-neutral-950 p-4 text-xs border border-[#FF7FEC]/30 overflow-x-auto text-gray-200 max-h-80 leading-relaxed">
-                {SUPABASE_SETUP_SQL}
-              </pre>
-            </div>
-
-            {/* Step 3: Storage Verification */}
-            <div className="border border-[#FF7FEC]/50 p-4 bg-black">
-              <div className="text-xs font-bold text-[#00f5d4] uppercase mb-2">
-                STEP 3: LOCAL MEDIA STORAGE
-              </div>
-              <p className="text-xs text-gray-300">
-                Uploaded files are stored under <code className="text-[#FF7FEC]">UPLOAD_DIR</code> (default <code className="text-[#FF7FEC]">./uploads</code>) and streamed via <code className="text-[#FF7FEC]">/api/media/...</code>:
-              </p>
-              <ul className="text-xs text-gray-300 list-disc list-inside mt-2 space-y-1">
-                <li><code className="text-[#FF7FEC]">songs-audio/</code>: uploaded audio files (.mp3, .wav, .m4a) with HTTP Range streaming</li>
-                <li><code className="text-[#FF7FEC]">songs-covers/</code>: album and CD artwork (.jpg, .png, .webp)</li>
-                <li><code className="text-[#FF7FEC]">memories/</code>: monthly memory gallery photos</li>
-              </ul>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* ========================================================== */}
@@ -1148,37 +1048,3 @@ UPLOAD_DIR=/home/ubuntu/liebe-uploads`}
     </div>
   );
 }
-
-const SUPABASE_SETUP_SQL = `-- 1. Songs table
-CREATE TABLE IF NOT EXISTS public.songs (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  title TEXT NOT NULL,
-  artist TEXT NOT NULL,
-  album TEXT NOT NULL DEFAULT '',
-  year TEXT NOT NULL DEFAULT '',
-  duration INTEGER NOT NULL DEFAULT 0,
-  playlist_key TEXT NOT NULL DEFAULT '123',
-  audio_url TEXT NOT NULL,
-  artwork_url TEXT NOT NULL DEFAULT '',
-  lyrics TEXT NOT NULL DEFAULT '',
-  links JSONB NOT NULL DEFAULT '{}'::jsonb
-);
-
-CREATE INDEX IF NOT EXISTS songs_playlist_created_idx
-  ON public.songs (playlist_key, created_at DESC);
-
--- 2. Memories table
-CREATE TABLE IF NOT EXISTS public.memories (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  month TEXT NOT NULL CHECK (month ~ '^202[567]-(0[1-9]|1[0-2])$' AND month >= '2025-12' AND month <= '2027-01'),
-  title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 120),
-  caption TEXT NOT NULL DEFAULT '' CHECK (length(caption) <= 1000),
-  image_url TEXT NOT NULL,
-  storage_path TEXT NOT NULL UNIQUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS memories_month_idx
-  ON public.memories (month, created_at);
-`;
