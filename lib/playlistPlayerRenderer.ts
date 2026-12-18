@@ -1297,7 +1297,7 @@ function drawPixelDownArrow(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
   // 8px wide at top, 7px high pixel triangle matching reference
   ctx.fillRect(x - 4, y - 3, 8, 1);
   ctx.fillRect(x - 3, y - 2, 6, 2);
-  ctx.fillRect(x - 2, y,     4, 2);
+  ctx.fillRect(x - 2, y, 4, 2);
   ctx.fillRect(x - 1, y + 2, 2, 2);
   ctx.restore();
 }

@@ -2,18 +2,11 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Ausify Your Algo | Search. Listen. Defy. #Ausify',
+  title: 'Happy Birthday Elisa & Happy 1st Anniversary | #031',
   description:
-    'Your destination for searching and discovering Australian music. Find new Aussie artists, bands, and homegrown talent from Melbourne, Sydney, Brisbane and beyond. Ausify your algo.',
-  keywords: [
-    'Australian music',
-    'Ausmusic',
-    'Ausify',
-    'Aussie artists',
-    'Indie music',
-    'Music algorithm',
-  ],
-  authors: [{ name: 'Ausify Team' }],
+    'A little corner of the internet crafted by Zuppy for Elisa — songs, memories, and our first year together.',
+  keywords: ['#031', 'Elisa', 'Zuppy', 'Birthday', '1st Anniversary', 'Playlist', 'Memories'],
+  authors: [{ name: 'Zuppy' }],
 };
 
 export const viewport: Viewport = {
@@ -60,6 +53,12 @@ export default function RootLayout({
           as="font"
           type="font/ttf"
           crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/sticker-031-slime.png"
+          as="image"
+          type="image/png"
         />
         <link
           rel="preload"

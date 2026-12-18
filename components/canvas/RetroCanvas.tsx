@@ -265,7 +265,10 @@ export default function RetroCanvas({
         }
 
         // 2. Standard HUD Hits
-        if (hit === 'logo') sound.playGlitch();
+        if (hit === 'logo') {
+          sound.playGlitch();
+          router.push('/');
+        }
         else if (hit === 'whatIsAusify') onOpenAbout();
         else if (hit === 'dailyCd') {
           sound.playChime();

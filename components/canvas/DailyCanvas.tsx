@@ -160,7 +160,7 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
         sound.playClick();
 
         if (hit === 'home' || hit === 'logo') {
-          router.push('/');
+          router.push('/player');
         } else if (hit === 'prev') {
           dailyRenderer.prev();
         } else if (hit === 'next') {

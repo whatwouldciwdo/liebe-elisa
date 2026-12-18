@@ -79,7 +79,7 @@ export default function MemoriesCanvas() {
       if (!pointer || pointer.id !== event.pointerId) return;
       if (!pointer.dragged) {
         const p = point(event), hit = gallery.hit(p.x, p.y);
-        if (hit) { sound.playClick(); if (hit === 'home') router.push('/'); else gallery.activate(hit); }
+        if (hit) { sound.playClick(); if (hit === 'home') router.push('/player'); else gallery.activate(hit); }
       }
       pointer = null;
       if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);

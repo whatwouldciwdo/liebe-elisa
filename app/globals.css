@@ -53,12 +53,15 @@ body {
   font-family: 'Merchant Copy', 'Courier New', monospace;
 }
 
-/* Unlock document scrolling only for the dashboard, not the full-screen player. */
+/* Unlock document scrolling only for scrollable pages, not the full-screen canvas player. */
 html:has(.dashboard),
-body:has(.dashboard) {
+body:has(.dashboard),
+html:has(.about-page),
+body:has(.about-page) {
   height: auto;
   min-height: 100%;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .dashboard {
@@ -203,4 +206,51 @@ body:has(.dashboard) {
 .lyrics-range:focus-visible {
   outline: 2px solid #d7fa02;
   outline-offset: 4px;
+}
+
+@keyframes aboutStickerFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-7deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(-4.5deg);
+  }
+}
+
+@keyframes aboutStickerFloatB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(5deg);
+  }
+  50% {
+    transform: translate3d(0, 9px, 0) rotate(2.5deg);
+  }
+}
+
+@keyframes aboutStickerFloatC {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-22deg);
+  }
+  50% {
+    transform: translate3d(-6px, -10px, 0) rotate(-19deg);
+  }
+}
+
+.animate-sticker-a {
+  animation: aboutStickerFloatA 7.5s ease-in-out infinite;
+}
+
+.animate-sticker-b {
+  animation: aboutStickerFloatB 8.2s ease-in-out infinite;
+}
+
+.animate-sticker-c {
+  animation: aboutStickerFloatC 6.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sticker-a,
+  .animate-sticker-b,
+  .animate-sticker-c {
+    animation: none;
+  }
 }

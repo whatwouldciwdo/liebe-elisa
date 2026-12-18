@@ -390,7 +390,7 @@ export default function PlaylistPlayerCanvas({
         sound.playClick();
 
         if (hit === 'logo') {
-          router.push('/');
+          router.push('/player');
         } else if (hit === 'backBtn') {
           router.push('/daily');
         } else if (hit === 'whatIsAusify') {
