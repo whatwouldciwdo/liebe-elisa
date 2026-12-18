@@ -1,16 +1,66 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as THREE from 'three';
 import { useRouter } from 'next/navigation';
-import { CrtShader } from './CrtEffect';
 import {
   PlaylistPlayerRenderer,
   PlaylistData,
   STREAMING_SERVICES,
+  computePlayerLayout,
 } from '@/lib/playlistPlayerRenderer';
 import { sound } from '@/lib/audio';
 import SyncedLyricsModal from '@/components/modals/SyncedLyricsModal';
+import TrackInfoOverlay from '@/components/player/TrackInfoOverlay';
+
+// Fine analog 35mm film grain shader matching Ausify's playlist player backdrop
+// Zero horizontal jitter, zero chromatic aberration blur, zero harsh CRT scanlines
+const PlayerFilmGrainShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uResolution: { value: new THREE.Vector2(1920, 1080) },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform vec2 uResolution;
+    varying vec2 vUv;
+
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    void main() {
+      vec4 color = texture2D(tDiffuse, vUv);
+
+      // Triangular (Gaussian-like) monochrome film grain in [-1, 1]
+      vec2 px = gl_FragCoord.xy;
+      float staticGrain = (hash12(px) + hash12(px + vec2(37.2, 17.9))) - 1.0;
+      float frameSeed = floor(uTime * 10.0) * 19.37;
+      float liveGrain = (hash12(px + frameSeed) + hash12(px + frameSeed + vec2(53.1, 29.7))) - 1.0;
+      float grain = mix(staticGrain, liveGrain, 0.25);
+
+      // Modulate grain with luminance so pitch-black corners stay clean while ambient glow & CDs have tactile grain
+      float lum = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+      float grainAmp = mix(0.007, 0.041, smoothstep(0.0, 0.085, lum));
+
+      color.rgb = clamp(color.rgb + vec3(grain * grainAmp), 0.0, 1.0);
+      gl_FragColor = color;
+    }
+  `,
+};
 
 interface PlaylistPlayerCanvasProps {
   playlist: PlaylistData;
@@ -45,6 +95,13 @@ export default function PlaylistPlayerCanvas({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isLyricsModalOpen, setIsLyricsModalOpen] = useState(false);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+
+  const likedTracksRef = useRef(likedTracks);
+  likedTracksRef.current = likedTracks;
+
+  const initialTrackIndexRef = useRef(initialTrackIndex);
+  initialTrackIndexRef.current = initialTrackIndex;
 
   const onToggleLikeRef = useRef(onToggleLike);
   onToggleLikeRef.current = onToggleLike;
@@ -66,7 +123,12 @@ export default function PlaylistPlayerCanvas({
 
   const rendererInstanceRef = useRef<PlaylistPlayerRenderer | null>(null);
 
-  const currentTrack = playlist.tracks[activeTrackIndex];
+  const currentTrack = playlist.tracks[activeTrackIndex] || playlist.tracks[0];
+
+  const overlayLayout = useMemo(() => {
+    if (!viewport.width || !viewport.height) return null;
+    return computePlayerLayout(viewport.width, viewport.height);
+  }, [viewport.width, viewport.height]);
 
   // Sync liked tracks
   useEffect(() => {
@@ -161,6 +223,7 @@ export default function PlaylistPlayerCanvas({
     const initialSize = getViewportSize();
     let width = initialSize.width;
     let height = initialSize.height;
+    setViewport({ width, height });
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     // 1. WebGL Renderer
@@ -177,9 +240,9 @@ export default function PlaylistPlayerCanvas({
     // 2. 2D Player Canvas & Texture
     const playerRenderer = new PlaylistPlayerRenderer();
     rendererInstanceRef.current = playerRenderer;
-    playerRenderer.likedTracks = new Set(likedTracks);
+    playerRenderer.likedTracks = new Set(likedTracksRef.current);
     playerRenderer.resize(width, height, dpr);
-    playerRenderer.setPlaylist(playlist, initialTrackIndex);
+    playerRenderer.setPlaylist(playlist, initialTrackIndexRef.current);
 
     playerRenderer.onPlaySound = (type) => {
       if (type === 'hover') sound.playHover();
@@ -212,8 +275,8 @@ export default function PlaylistPlayerCanvas({
     const mainQuad = new THREE.Mesh(new THREE.PlaneGeometry(width, height), quadMat);
     mainScene.add(mainQuad);
 
-    // 3. CRT Post-Processing Shader
-    let renderTarget = new THREE.WebGLRenderTarget(width * dpr, height * dpr, {
+    // 3. Analog Film Grain Post-Processing Shader (Matches Ausify Player Backdrop)
+    let renderTarget = new THREE.WebGLRenderTarget(Math.floor(width * dpr), Math.floor(height * dpr), {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
@@ -222,21 +285,22 @@ export default function PlaylistPlayerCanvas({
     const postScene = new THREE.Scene();
     const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    const crtMaterial = new THREE.ShaderMaterial({
-      vertexShader: CrtShader.vertexShader,
-      fragmentShader: CrtShader.fragmentShader,
-      uniforms: THREE.UniformsUtils.clone(CrtShader.uniforms),
+    const grainMaterial = new THREE.ShaderMaterial({
+      vertexShader: PlayerFilmGrainShader.vertexShader,
+      fragmentShader: PlayerFilmGrainShader.fragmentShader,
+      uniforms: THREE.UniformsUtils.clone(PlayerFilmGrainShader.uniforms),
     });
-    crtMaterial.uniforms.tDiffuse.value = renderTarget.texture;
-    crtMaterial.uniforms.uResolution.value.set(width * dpr, height * dpr);
+    grainMaterial.uniforms.tDiffuse.value = renderTarget.texture;
+    grainMaterial.uniforms.uResolution.value.set(Math.floor(width * dpr), Math.floor(height * dpr));
 
-    const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), crtMaterial);
+    const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), grainMaterial);
     postScene.add(postQuad);
 
-    // 3b. Crisp HUD Scene (Renders text, icons & buttons directly on top)
+    // 3b. Crisp 1:1 Pixel-Mapped HUD Scene (Renders header, buttons & bottom bar with zero blur)
     const hudTexture = new THREE.CanvasTexture(playerRenderer.hudCanvas);
-    hudTexture.minFilter = THREE.LinearFilter;
-    hudTexture.magFilter = THREE.LinearFilter;
+    hudTexture.generateMipmaps = false;
+    hudTexture.minFilter = THREE.NearestFilter;
+    hudTexture.magFilter = THREE.NearestFilter;
     hudTexture.colorSpace = THREE.LinearSRGBColorSpace;
 
     const hudScene = new THREE.Scene();
@@ -254,7 +318,7 @@ export default function PlaylistPlayerCanvas({
     let startX = 0;
     let didDrag = false;
     let lastHoverHit: string | null = null;
-    let lastTrackIndex = initialTrackIndex;
+    let lastTrackIndex = initialTrackIndexRef.current;
 
     const onPointerDown = (e: PointerEvent) => {
       isPointerDown = true;
@@ -305,8 +369,13 @@ export default function PlaylistPlayerCanvas({
 
         if (hit === 'logo') {
           router.push('/');
+        } else if (hit === 'backBtn') {
+          router.push('/daily');
         } else if (hit === 'whatIsAusify') {
           onOpenAboutRef.current?.();
+        } else if (hit === 'repeatBox') {
+          playerRenderer.isRepeat = !playerRenderer.isRepeat;
+          sound.playClick();
         } else if (hit === 'heartBox') {
           const track = playlist.tracks[playerRenderer.currentTrackIndex];
           if (track) {
@@ -372,6 +441,7 @@ export default function PlaylistPlayerCanvas({
       if (!size.width || !size.height) return;
       width = size.width;
       height = size.height;
+      setViewport({ width, height });
 
       renderer.setSize(width, height);
       renderer.setPixelRatio(dpr);
@@ -391,13 +461,13 @@ export default function PlaylistPlayerCanvas({
       hudQuad.geometry = new THREE.PlaneGeometry(width, height);
 
       renderTarget.dispose();
-      renderTarget = new THREE.WebGLRenderTarget(width * dpr, height * dpr, {
+      renderTarget = new THREE.WebGLRenderTarget(Math.floor(width * dpr), Math.floor(height * dpr), {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         format: THREE.RGBAFormat,
       });
-      crtMaterial.uniforms.tDiffuse.value = renderTarget.texture;
-      crtMaterial.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      grainMaterial.uniforms.tDiffuse.value = renderTarget.texture;
+      grainMaterial.uniforms.uResolution.value.set(Math.floor(width * dpr), Math.floor(height * dpr));
     };
 
     window.addEventListener('resize', handleResize);
@@ -428,12 +498,12 @@ export default function PlaylistPlayerCanvas({
       renderer.setRenderTarget(renderTarget);
       renderer.render(mainScene, mainCamera);
 
-      // 2. Render Post-Processing CRT Glitch Scene to screen
+      // 2. Render Film Grain Post-Processing Scene to screen
       renderer.setRenderTarget(null);
-      crtMaterial.uniforms.uTime.value = time;
+      grainMaterial.uniforms.uTime.value = time;
       renderer.render(postScene, postCamera);
 
-      // 3. Render Crisp HUD Scene directly on top of CRT output without micro-jitter/blur
+      // 3. Render Crisp 1:1 HUD Scene directly on top
       renderer.autoClear = false;
       renderer.render(hudScene, mainCamera);
       renderer.autoClear = true;
@@ -455,7 +525,7 @@ export default function PlaylistPlayerCanvas({
       window.removeEventListener('orientationchange', handleResize);
 
       renderTarget.dispose();
-      crtMaterial.dispose();
+      grainMaterial.dispose();
       postQuad.geometry.dispose();
       quadMat.dispose();
       mainQuad.geometry.dispose();
@@ -465,7 +535,7 @@ export default function PlaylistPlayerCanvas({
       playerTexture.dispose();
       renderer.dispose();
     };
-  }, [playlist, initialTrackIndex, likedTracks]);
+  }, [playlist]);
 
   return (
     <div ref={containerRef} className="fixed inset-0 w-full h-full select-none overflow-hidden bg-black">
@@ -491,7 +561,10 @@ export default function PlaylistPlayerCanvas({
           }
         }}
         onEnded={() => {
-          if (rendererInstanceRef.current) {
+          if (rendererInstanceRef.current?.isRepeat && audioRef.current) {
+            audioRef.current.currentTime = 0;
+            audioRef.current.play().catch(() => {});
+          } else if (rendererInstanceRef.current) {
             rendererInstanceRef.current.nextTrack();
           }
         }}
@@ -500,23 +573,14 @@ export default function PlaylistPlayerCanvas({
       {/* WebGL Canvas */}
       <canvas ref={canvasRef} className="block w-full h-full" />
 
-      {/* Floating Synced Lyrics HUD Button (Top Right) */}
-      {currentTrack && (
-        <button
-          onClick={() => {
-            sound.playClick();
-            setIsLyricsModalOpen(true);
-          }}
-          className="absolute top-20 right-3 md:top-[4.5rem] md:right-8 z-30 px-3 py-1.5 border border-[#FF7FEC] bg-black/85 backdrop-blur text-xs font-mono text-[#FF7FEC] hover:bg-[#FF7FEC] hover:text-black transition-all flex items-center gap-1.5 shadow-[0_0_12px_rgba(255,127,236,0.3)]"
-          title="Open Synced Lyrics (LRC Karaoke)"
-        >
-          <span>📜 LYRICS</span>
-          {currentTrack.lyrics && (
-            <span className="text-[10px] text-[#00f5d4] border border-[#00f5d4] px-1 font-bold">
-              SYNCED
-            </span>
-          )}
-        </button>
+      {/* Razor-Sharp Native HTML + SVG Track Title, Artist & 6 Streaming Service Logos */}
+      {overlayLayout && currentTrack && playlist.tracks.length > 0 && (
+        <TrackInfoOverlay
+          track={currentTrack}
+          top={overlayLayout.stackTop}
+          isMobile={overlayLayout.isMobile}
+          showStreamIcons={overlayLayout.showStreamIcons}
+        />
       )}
 
       {/* Karaoke Synced Lyrics Modal */}

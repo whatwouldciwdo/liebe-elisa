@@ -27,6 +27,7 @@ export interface PlaylistData {
 
 export interface PlayerHitAreas {
   logo: { x: number; y: number; w: number; h: number };
+  backBtn: { x: number; y: number; w: number; h: number };
   whatIsAusify: { x: number; y: number; w: number; h: number };
   heartBox: { x: number; y: number; w: number; h: number };
   playBox: { x: number; y: number; w: number; h: number };
@@ -35,6 +36,7 @@ export interface PlayerHitAreas {
   goToDashboard?: { x: number; y: number; w: number; h: number };
   howToDefy: { x: number; y: number; w: number; h: number };
   dailySelector: { x: number; y: number; w: number; h: number };
+  repeatBox: { x: number; y: number; w: number; h: number };
   myLikesCard: { x: number; y: number; w: number; h: number };
   discs: { index: number; x: number; y: number; radius: number }[];
   streaming: { service: string; x: number; y: number; w: number; h: number }[];
@@ -55,6 +57,106 @@ export const DAILY_LETTER_MAP: Record<string, number> = {
   'PQR': 16, 'S': 17, 'T': 18, 'U': 19, 'V': 20, 'W': 21, 'XYZ': 22, '123': 23,
 };
 
+export interface PlayerLayout {
+  isMobile: boolean;
+  margin: number;
+  centerX: number;
+  logoY: number;
+  logoW: number;
+  logoH: number;
+  backY: number;
+  stackTop: number;
+  infoBlockH: number;
+  showStreamIcons: boolean;
+  cdRadius: number;
+  cdDiameter: number;
+  cdGap: number;
+  cdSpacing: number;
+  cdCenterY: number;
+  boxW: number;
+  boxH: number;
+  controlsY: number;
+  bottomBoxH: number;
+  bottomRowY: number;
+}
+
+export const CRISP_MONO_FONT =
+  'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+
+export function computePlayerLayout(width: number, height: number): PlayerLayout {
+  const isMobile = width < 768;
+  const isVeryShort = height < 520;
+  const margin = isMobile ? 16 : 28;
+  const centerX = Math.round(width / 2);
+
+  const logoY = isMobile ? 14 : 18;
+  const logoW = isMobile ? 84 : 104;
+  const logoH = isMobile ? 29 : 36;
+  const backY = logoY + logoH + (isMobile ? 22 : 26);
+
+  const bottomBoxH = isMobile ? 46 : 44;
+  const bottomRowY = height - bottomBoxH;
+  const boxW = isMobile ? 64 : 72;
+  const boxH = isMobile ? 48 : 54; // Exact 4:3 aspect ratio matching control button PNGs
+
+  const topSafe = backY + (isMobile ? 22 : 24);
+  const bottomSafe = bottomRowY - (isMobile ? 22 : 28);
+  const availH = Math.max(260, bottomSafe - topSafe);
+
+  let cdRadius = isMobile
+    ? Math.min(Math.round(width * 0.255), 92)
+    : Math.min(Math.round(width * 0.088), Math.round(height * 0.142), 116);
+
+  const showStreamIcons = height >= 470;
+  const infoBlockH = isMobile
+    ? showStreamIcons ? 76 : 42
+    : showStreamIcons ? 86 : 49;
+
+  const streamToCd = isMobile
+    ? (isVeryShort ? 20 : 32)
+    : Math.round(Math.min(64, Math.max(36, height * 0.062)));
+  const cdToControls = isMobile
+    ? (isVeryShort ? 22 : 34)
+    : Math.round(Math.min(54, Math.max(36, height * 0.052)));
+
+  const maxRadiusH = Math.floor((availH - infoBlockH - streamToCd - cdToControls - boxH - 8) / 2);
+  if (maxRadiusH > 0 && maxRadiusH < cdRadius) {
+    cdRadius = Math.max(isMobile ? 44 : 62, maxRadiusH);
+  }
+
+  const cdDiameter = cdRadius * 2;
+  const cdGap = isMobile ? 22 : 30;
+  const cdSpacing = cdDiameter + cdGap;
+
+  const totalStackH = infoBlockH + streamToCd + cdDiameter + cdToControls + boxH;
+  const stackTop = Math.max(topSafe, Math.round(topSafe + (availH - totalStackH) * 0.44));
+  const cdCenterY = Math.round(stackTop + infoBlockH + streamToCd + cdRadius);
+  const controlsY = Math.round(Math.min(cdCenterY + cdRadius + cdToControls, bottomSafe - boxH));
+
+  return {
+    isMobile,
+    margin,
+    centerX,
+    logoY,
+    logoW,
+    logoH,
+    backY,
+    stackTop,
+    infoBlockH,
+    showStreamIcons,
+    cdRadius,
+    cdDiameter,
+    cdGap,
+    cdSpacing,
+    cdCenterY,
+    boxW,
+    boxH,
+    controlsY,
+    bottomBoxH,
+    bottomRowY,
+  };
+}
+
 export class PlaylistPlayerRenderer {
   public canvas: HTMLCanvasElement;
   public ctx: CanvasRenderingContext2D;
@@ -64,6 +166,7 @@ export class PlaylistPlayerRenderer {
   public playlist: PlaylistData | null = null;
   public currentTrackIndex = 0;
   public isPlaying = false;
+  public isRepeat = false;
   public likedTracks = new Set<string>();
 
   // Smooth carousel animation
@@ -85,9 +188,21 @@ export class PlaylistPlayerRenderer {
   public controlImages: Map<string, HTMLImageElement> = new Map();
   public artworkCache: Map<string, HTMLImageElement> = new Map();
 
+  // Blurred ambient album-cover backdrop cache with smooth crossfade
+  private ambientCanvas: HTMLCanvasElement | null = null;
+  private ambientCtx: CanvasRenderingContext2D | null = null;
+  private prevAmbientCanvas: HTMLCanvasElement | null = null;
+  private prevAmbientCtx: CanvasRenderingContext2D | null = null;
+  private ambientWork1: HTMLCanvasElement | null = null;
+  private ambientWork2: HTMLCanvasElement | null = null;
+  private activeAmbientKey = '';
+  private ambientFade = 1;
+  private lastHeight = 800;
+
   public hoveredElement: string | null = null;
   public hitAreas: PlayerHitAreas = {
     logo: { x: 0, y: 0, w: 0, h: 0 },
+    backBtn: { x: 0, y: 0, w: 0, h: 0 },
     whatIsAusify: { x: 0, y: 0, w: 0, h: 0 },
     heartBox: { x: 0, y: 0, w: 0, h: 0 },
     playBox: { x: 0, y: 0, w: 0, h: 0 },
@@ -96,6 +211,7 @@ export class PlaylistPlayerRenderer {
     goToDashboard: { x: 0, y: 0, w: 0, h: 0 },
     howToDefy: { x: 0, y: 0, w: 0, h: 0 },
     dailySelector: { x: 0, y: 0, w: 0, h: 0 },
+    repeatBox: { x: 0, y: 0, w: 0, h: 0 },
     myLikesCard: { x: 0, y: 0, w: 0, h: 0 },
     discs: [],
     streaming: [],
@@ -108,6 +224,27 @@ export class PlaylistPlayerRenderer {
     this.ctx = this.canvas.getContext('2d')!;
     this.hudCanvas = document.createElement('canvas');
     this.hudCtx = this.hudCanvas.getContext('2d')!;
+
+    // Offscreen canvases for silky blurred ambient album-cover backdrop
+    this.ambientCanvas = document.createElement('canvas');
+    this.ambientCanvas.width = 320;
+    this.ambientCanvas.height = 180;
+    this.ambientCtx = this.ambientCanvas.getContext('2d');
+
+    this.prevAmbientCanvas = document.createElement('canvas');
+    this.prevAmbientCanvas.width = 320;
+    this.prevAmbientCanvas.height = 180;
+    this.prevAmbientCtx = this.prevAmbientCanvas.getContext('2d');
+
+    this.ambientWork1 = document.createElement('canvas');
+    this.ambientWork1.width = 20;
+    this.ambientWork1.height = 20;
+
+    this.ambientWork2 = document.createElement('canvas');
+    this.ambientWork2.width = 64;
+    this.ambientWork2.height = 64;
+
+    this.rebuildAmbientBackdrop(undefined);
 
     if (typeof window !== 'undefined') {
       // 1. Logo (#031)
@@ -246,7 +383,7 @@ export class PlaylistPlayerRenderer {
   public dragMove(clientX: number, width: number) {
     if (!this.isDragging || !this.playlist) return;
     const deltaX = clientX - this.dragStartX;
-    const discSpacing = width < 768 ? 206 : 308;
+    const discSpacing = computePlayerLayout(width, this.lastHeight).cdSpacing;
     this.targetTrackPos = this.dragStartPos - deltaX / discSpacing;
 
     this.dragVelocity = clientX - this.dragLastX;
@@ -256,7 +393,7 @@ export class PlaylistPlayerRenderer {
   public endDrag(width: number) {
     if (!this.isDragging || !this.playlist) return;
     this.isDragging = false;
-    const discSpacing = width < 768 ? 206 : 308;
+    const discSpacing = computePlayerLayout(width, this.lastHeight).cdSpacing;
     const inertia = (-this.dragVelocity / discSpacing) * 2;
     const targetIdx = Math.round(this.targetTrackPos + inertia);
     this.currentTrackIndex = Math.max(0, Math.min(targetIdx, this.playlist.tracks.length - 1));
@@ -266,6 +403,7 @@ export class PlaylistPlayerRenderer {
 
   public resize(width: number, height: number, dpr = 1) {
     if (!width || !height || width <= 0 || height <= 0) return;
+    this.lastHeight = height;
     this.canvas.width = Math.floor(width * dpr);
     this.canvas.height = Math.floor(height * dpr);
     this.ctx.resetTransform();
@@ -277,17 +415,118 @@ export class PlaylistPlayerRenderer {
     this.hudCtx.scale(dpr, dpr);
   }
 
+  private rebuildAmbientBackdrop(artwork?: HTMLImageElement) {
+    const aCanvas = this.ambientCanvas;
+    const aCtx = this.ambientCtx;
+    if (!aCanvas || !aCtx) return;
+
+    const w = aCanvas.width;
+    const h = aCanvas.height;
+
+    aCtx.save();
+    aCtx.clearRect(0, 0, w, h);
+    aCtx.fillStyle = '#000000';
+    aCtx.fillRect(0, 0, w, h);
+
+    // 1. Subtle Ausify warm-left + cool-upper-right studio base lighting
+    //    Guarantees moody depth even for dark covers or before artwork finishes loading
+    const warmGlow = aCtx.createRadialGradient(w * 0.34, h * 0.56, 6, w * 0.38, h * 0.56, w * 0.42);
+    warmGlow.addColorStop(0, 'rgba(66, 44, 28, 0.52)');
+    warmGlow.addColorStop(0.55, 'rgba(42, 26, 17, 0.24)');
+    warmGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    aCtx.fillStyle = warmGlow;
+    aCtx.fillRect(0, 0, w, h);
+
+    const coolGlow = aCtx.createRadialGradient(w * 0.67, h * 0.34, 6, w * 0.65, h * 0.38, w * 0.36);
+    coolGlow.addColorStop(0, 'rgba(54, 66, 74, 0.44)');
+    coolGlow.addColorStop(0.55, 'rgba(30, 38, 44, 0.18)');
+    coolGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    aCtx.fillStyle = coolGlow;
+    aCtx.fillRect(0, 0, w, h);
+
+    // 2. Heavily blurred active album artwork bloom (multi-pass downscale + blur)
+    if (artwork && artwork.complete && artwork.naturalWidth > 0 && this.ambientWork1 && this.ambientWork2) {
+      try {
+        const w1 = this.ambientWork1;
+        const w1Ctx = w1.getContext('2d');
+        const w2 = this.ambientWork2;
+        const w2Ctx = w2.getContext('2d');
+        if (w1Ctx && w2Ctx) {
+          w1Ctx.clearRect(0, 0, w1.width, w1.height);
+          w1Ctx.imageSmoothingEnabled = true;
+          w1Ctx.imageSmoothingQuality = 'high';
+          w1Ctx.drawImage(artwork, 0, 0, w1.width, w1.height);
+
+          w2Ctx.clearRect(0, 0, w2.width, w2.height);
+          w2Ctx.imageSmoothingEnabled = true;
+          w2Ctx.imageSmoothingQuality = 'high';
+          w2Ctx.drawImage(w1, 0, 0, w2.width, w2.height);
+
+          aCtx.save();
+          aCtx.imageSmoothingEnabled = true;
+          aCtx.imageSmoothingQuality = 'high';
+          aCtx.globalAlpha = 0.32;
+          try {
+            aCtx.filter = 'blur(18px) saturate(1.1) brightness(0.76)';
+          } catch {
+            // Safari / fallback still gets ultra-smooth blur from 20px multi-pass downscale
+          }
+          const drawW = w * 0.94;
+          const drawH = h * 1.18;
+          aCtx.drawImage(w2, (w - drawW) / 2, (h - drawH) / 2, drawW, drawH);
+          aCtx.filter = 'none';
+          aCtx.restore();
+        }
+      } catch {
+        // Ignore tainted-canvas or decoding issues; fallback studio ambience remains active
+      }
+    }
+
+    // 3. Soft elliptical dark vignette fading smoothly to pure #000000 at corners & edges
+    //    Matches Ausify reference: RGB ~ (24,20,18)/(28,32,35) behind CDs, (1,1,1) in corners
+    aCtx.save();
+    aCtx.translate(w * 0.5, h * 0.5);
+    aCtx.scale(1.18, 0.92);
+    const vignette = aCtx.createRadialGradient(0, 0, h * 0.22, 0, 0, h * 0.66);
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vignette.addColorStop(0.42, 'rgba(0, 0, 0, 0.14)');
+    vignette.addColorStop(0.72, 'rgba(0, 0, 0, 0.62)');
+    vignette.addColorStop(0.92, 'rgba(0, 0, 0, 0.94)');
+    vignette.addColorStop(1, 'rgba(0, 0, 0, 1)');
+    aCtx.fillStyle = vignette;
+    aCtx.fillRect(-w, -h, w * 2, h * 2);
+    aCtx.restore();
+
+    aCtx.restore();
+  }
+
   public render(width: number, height: number, time: number) {
     if (!width || !height || !this.playlist) return;
+    this.lastHeight = height;
     const ctx = this.ctx;
     const hudCtx = this.hudCtx;
     ctx.clearRect(0, 0, width, height);
     hudCtx.clearRect(0, 0, width, height);
 
-    const isMobile = width < 768;
-    const margin = isMobile ? 12 : 24;
-    const barHeight = isMobile ? 9 : 12;
-    const centerX = width / 2;
+    const layout = computePlayerLayout(width, height);
+    const {
+      isMobile,
+      margin,
+      centerX,
+      logoY,
+      logoW,
+      logoH,
+      backY,
+      cdRadius,
+      cdDiameter,
+      cdSpacing,
+      cdCenterY,
+      boxW,
+      boxH,
+      controlsY,
+      bottomBoxH,
+      bottomRowY,
+    } = layout;
 
     // Smooth lerp to track position
     this.currentTrackPos += (this.targetTrackPos - this.currentTrackPos) * 0.14;
@@ -300,20 +539,48 @@ export class PlaylistPlayerRenderer {
     const currentTrack = tracks[this.currentTrackIndex] || tracks[0];
 
     // ==========================================================
-    // 1. TOP NEON PINK BAR & LOGO (Responsive: desktop & mobile)
+    // 0. BLURRED AMBIENT ALBUM-COVER BACKDROP (Matches Ausify Player!)
+    //    (Fine analog 35mm film grain is composited on top in WebGL shader)
     // ==========================================================
-    const barWidth = width - margin * 2;
-    hudCtx.save();
-    hudCtx.shadowColor = '#FF7FEC';
-    hudCtx.shadowBlur = 10;
-    hudCtx.fillStyle = '#FF7FEC';
-    hudCtx.fillRect(margin, margin, barWidth, isMobile ? 6 : barHeight);
-    hudCtx.restore();
+    const activeArt = currentTrack?.artworkUrl
+      ? this.artworkCache.get(currentTrack.artworkUrl)
+      : undefined;
+    const artLoaded = Boolean(activeArt && activeArt.complete && activeArt.naturalWidth > 0);
+    const ambientKey = `${currentTrack?.id || 'empty'}|${artLoaded ? '1' : '0'}`;
 
-    // Top Header: #AUSIFY LOGO & WHAT IS AUSIFY?
-    const logoY = margin + (isMobile ? 10 : barHeight + 8);
-    const logoW = isMobile ? 80 : 105;
-    const logoH = isMobile ? 28 : 36;
+    if (ambientKey !== this.activeAmbientKey) {
+      if (this.prevAmbientCtx && this.ambientCanvas) {
+        this.prevAmbientCtx.clearRect(0, 0, this.ambientCanvas.width, this.ambientCanvas.height);
+        this.prevAmbientCtx.drawImage(this.ambientCanvas, 0, 0);
+      }
+      this.rebuildAmbientBackdrop(artLoaded ? activeArt : undefined);
+      this.activeAmbientKey = ambientKey;
+      this.ambientFade = 0;
+    }
+
+    if (this.ambientFade < 1) {
+      this.ambientFade = Math.min(1, this.ambientFade + 0.06);
+    }
+
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, width, height);
+
+    if (this.ambientCanvas) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if (this.ambientFade < 1 && this.prevAmbientCanvas) {
+        ctx.globalAlpha = 1 - this.ambientFade;
+        ctx.drawImage(this.prevAmbientCanvas, 0, 0, width, height);
+      }
+      ctx.globalAlpha = this.ambientFade;
+      ctx.drawImage(this.ambientCanvas, 0, 0, width, height);
+      ctx.restore();
+    }
+
+    // ==========================================================
+    // 1. CLEAN TOP HEADER BAR (#031 Logo + ♪ MUSIC PLAYER + ← BACK + LYRICS)
+    // ==========================================================
     this.hitAreas.logo = { x: margin, y: logoY, w: logoW, h: logoH };
 
     if (this.logoImage && this.logoImage.complete) {
@@ -324,9 +591,11 @@ export class PlaylistPlayerRenderer {
       const frameHeight = 2058 / 11;
 
       hudCtx.save();
+      hudCtx.imageSmoothingEnabled = true;
+      hudCtx.imageSmoothingQuality = 'high';
       if (this.hoveredElement === 'logo') {
         hudCtx.shadowColor = '#00f5d4';
-        hudCtx.shadowBlur = 14;
+        hudCtx.shadowBlur = 12;
       }
       hudCtx.drawImage(
         this.logoImage,
@@ -334,8 +603,8 @@ export class PlaylistPlayerRenderer {
         row * frameHeight,
         frameWidth,
         frameHeight,
-        margin,
-        logoY,
+        Math.round(margin),
+        Math.round(logoY),
         logoW,
         logoH
       );
@@ -345,179 +614,113 @@ export class PlaylistPlayerRenderer {
       hudCtx.textAlign = 'left';
       hudCtx.textBaseline = 'middle';
       hudCtx.fillStyle = '#FF7FEC';
-      hudCtx.font = isMobile ? 'bold 16px monospace' : 'bold 20px monospace';
-      hudCtx.fillText('#031', margin, logoY + logoH / 2);
+      hudCtx.font = `700 ${isMobile ? 16 : 20}px ${CRISP_MONO_FONT}`;
+      hudCtx.fillText('#031', Math.round(margin), Math.round(logoY + logoH / 2));
       hudCtx.restore();
     }
 
-    // Top Right: WHAT IS AUSIFY?
-    const whatText = 'WHAT IS AUSIFY?';
-    hudCtx.font = isMobile ? '12px "Merchant Copy", monospace' : '14px "Merchant Copy", monospace';
-    hudCtx.letterSpacing = '1px';
-    const whatW = hudCtx.measureText(whatText).width;
-    const whatX = width - margin;
-    const whatY = logoY + logoH / 2;
-
-    this.hitAreas.whatIsAusify = {
-      x: whatX - whatW - 8,
-      y: logoY,
-      w: whatW + 16,
-      h: logoH,
-    };
-
-    const isWhatHover = this.hoveredElement === 'whatIsAusify';
+    // "♪ MUSIC PLAYER" label (crisp clean monospace — matches Ausify Image 1!)
     hudCtx.save();
-    hudCtx.shadowColor = isWhatHover ? '#FFFFFF' : '#FF7FEC';
-    hudCtx.shadowBlur = isWhatHover ? 14 : 4;
-    hudCtx.fillStyle = isWhatHover ? '#FFFFFF' : '#FF7FEC';
-    hudCtx.textAlign = 'right';
+    hudCtx.font = `600 ${isMobile ? 11.5 : 13}px ${CRISP_MONO_FONT}`;
+    hudCtx.letterSpacing = '2px';
+    hudCtx.fillStyle = '#FFFFFF';
     hudCtx.textBaseline = 'middle';
-    hudCtx.fillText(whatText, whatX, whatY);
+    if (isMobile) {
+      hudCtx.textAlign = 'center';
+      hudCtx.fillText('♪  MUSIC PLAYER', centerX, Math.round(logoY + logoH / 2));
+    } else {
+      hudCtx.textAlign = 'left';
+      hudCtx.fillText('♪  MUSIC PLAYER', Math.round(margin + logoW + 24), Math.round(logoY + logoH / 2));
+    }
+    hudCtx.restore();
+
+    // Top Right: Minimalist LYRICS trigger
+    this.hitAreas.whatIsAusify = { x: 0, y: 0, w: 0, h: 0 };
+    if (currentTrack && tracks.length > 0) {
+      const hasLyrics = Boolean(currentTrack.lyrics && currentTrack.lyrics.trim().length > 0);
+      const lrcText = hasLyrics ? '♪ LYRICS •' : '♪ LYRICS';
+      hudCtx.save();
+      hudCtx.font = `600 ${isMobile ? 11 : 12.5}px ${CRISP_MONO_FONT}`;
+      hudCtx.letterSpacing = '1.4px';
+      const lrcTextW = hudCtx.measureText(lrcText).width;
+      const lrcPadX = isMobile ? 10 : 14;
+      const lrcBoxW = Math.round(lrcTextW + lrcPadX * 2);
+      const lrcBoxH = isMobile ? 28 : 32;
+      const lrcBoxX = Math.round(width - margin - lrcBoxW);
+      const lrcBoxY = Math.round(logoY + (logoH - lrcBoxH) / 2);
+
+      this.hitAreas.lyricsBox = {
+        x: lrcBoxX,
+        y: lrcBoxY,
+        w: lrcBoxW,
+        h: lrcBoxH,
+      };
+
+      const isLrcHover = this.hoveredElement === 'lyricsBox';
+      const accent = hasLyrics ? '#00f5d4' : '#FF7FEC';
+      hudCtx.fillStyle = isLrcHover ? accent : 'rgba(0, 0, 0, 0.7)';
+      hudCtx.fillRect(lrcBoxX, lrcBoxY, lrcBoxW, lrcBoxH);
+      hudCtx.strokeStyle = isLrcHover ? accent : 'rgba(255, 255, 255, 0.45)';
+      hudCtx.lineWidth = 1;
+      hudCtx.strokeRect(lrcBoxX + 0.5, lrcBoxY + 0.5, lrcBoxW - 1, lrcBoxH - 1);
+
+      hudCtx.fillStyle = isLrcHover ? '#000000' : (hasLyrics ? '#FFFFFF' : 'rgba(255, 255, 255, 0.85)');
+      hudCtx.textAlign = 'center';
+      hudCtx.textBaseline = 'middle';
+      hudCtx.fillText(lrcText, Math.round(lrcBoxX + lrcBoxW / 2), Math.round(lrcBoxY + lrcBoxH / 2));
+      hudCtx.restore();
+    } else {
+      this.hitAreas.lyricsBox = { x: 0, y: 0, w: 0, h: 0 };
+    }
+
+    // Second row left: ← BACK (returns to /daily selector)
+    const backText = '← BACK';
+    const backX = Math.round(margin + (isMobile ? 2 : 4));
+    hudCtx.save();
+    hudCtx.font = `600 ${isMobile ? 11.5 : 13}px ${CRISP_MONO_FONT}`;
+    hudCtx.letterSpacing = '1.5px';
+    const backW = hudCtx.measureText(backText).width;
+    this.hitAreas.backBtn = {
+      x: backX - 8,
+      y: backY - 16,
+      w: backW + 16,
+      h: 32,
+    };
+    const isBackHover = this.hoveredElement === 'backBtn';
+    hudCtx.fillStyle = isBackHover ? '#FFFFFF' : 'rgba(235, 128, 220, 0.9)';
+    hudCtx.textAlign = 'left';
+    hudCtx.textBaseline = 'middle';
+    hudCtx.fillText(backText, backX, Math.round(backY));
     hudCtx.restore();
 
     // ==========================================================
-    // 3. TRACK TITLE, ARTIST NAME, CD DISCS & CONTROLS
+    // 3. CD DISCS CAROUSEL & 3-BOX CONTROLS (Optically Centered!)
+    //    (Track Title, Artist & 6 SVG Streaming Logos render crisply in TrackInfoOverlay)
     // ==========================================================
+    this.hitAreas.streaming = [];
+
     if (currentTrack && tracks.length > 0) {
-      // Adaptive info start: scale with height, minimum clears the top bar
-      const topBarBottom = logoY + logoH + 8; // bottom of logo + small gap
-      const infoStartY = isMobile
-        ? Math.max(topBarBottom, Math.round(height * 0.22))
-        : Math.max(margin + barHeight + 45, height * 0.14);
-
-      // Track Title (e.g. "That's When I Think Of You" / "Adore Me")
-      hudCtx.save();
-      let titleFontSize = isMobile ? (height < 500 ? 20 : 26) : 30;
-      hudCtx.font = `${titleFontSize}px "Merchant Copy Doublesize", monospace`;
-      const titleW = hudCtx.measureText(currentTrack.name).width;
-      if (titleW > width - 36) {
-        titleFontSize = Math.max(isMobile ? 16 : 22, Math.floor(titleFontSize * ((width - 36) / titleW)));
-        hudCtx.font = `${titleFontSize}px "Merchant Copy Doublesize", monospace`;
-      }
-      hudCtx.letterSpacing = '0.5px';
-      hudCtx.fillStyle = '#FF7FEC';
-      hudCtx.shadowColor = '#FF7FEC';
-      hudCtx.shadowBlur = 4;
-      hudCtx.textAlign = 'center';
-      hudCtx.textBaseline = 'middle';
-      hudCtx.fillText(currentTrack.name, centerX, infoStartY);
-
-      // Artist Name (e.g. "1927" / "Emily Wurramara")
-      const titleGap = isMobile ? (height < 500 ? 24 : 30) : 34;
-      const artistY = infoStartY + titleGap;
-      let artistFontSize = isMobile ? (height < 500 ? 16 : 20) : 22;
-      hudCtx.font = `${artistFontSize}px "Merchant Copy Doublesize", monospace`;
-      const artistMeasureW = hudCtx.measureText(currentTrack.artist.name).width;
-      if (artistMeasureW > width - 36) {
-        artistFontSize = Math.max(isMobile ? 12 : 16, Math.floor(artistFontSize * ((width - 36) / artistMeasureW)));
-        hudCtx.font = `${artistFontSize}px "Merchant Copy Doublesize", monospace`;
-      }
-      hudCtx.letterSpacing = '0.5px';
-      hudCtx.fillText(currentTrack.artist.name, centerX, artistY);
-      hudCtx.restore();
-
-      // 6 Streaming Icons in a neat row right below artist
-      // On very short screens (landscape), skip icons to save vertical space
-      const showStreamIcons = height >= 500;
-      const streamGap = isMobile ? (height < 500 ? 22 : 30) : 36;
-      const streamY = showStreamIcons ? artistY + streamGap : artistY + 8;
-      const iconSize = isMobile ? (height < 500 ? 15 : 18) : 22;
-      const iconGap = isMobile ? 12 : 16;
-      const totalStreamW =
-        STREAMING_SERVICES.length * iconSize + (STREAMING_SERVICES.length - 1) * iconGap;
-      const streamStartX = centerX - totalStreamW / 2;
-
-      this.hitAreas.streaming = [];
-
-      if (showStreamIcons) {
-        STREAMING_SERVICES.forEach((svc, i) => {
-          const ix = streamStartX + i * (iconSize + iconGap);
-          const isHovered = this.hoveredElement === `stream_${svc.id}`;
-
-          this.hitAreas.streaming.push({
-            service: svc.id,
-            x: ix - 3,
-            y: streamY - iconSize / 2 - 3,
-            w: iconSize + 6,
-            h: iconSize + 6,
-          });
-
-          const iconImg = this.streamingImages.get(svc.id);
-          hudCtx.save();
-          if (isHovered) {
-            hudCtx.shadowColor = '#FFFFFF';
-            hudCtx.shadowBlur = 8;
-            hudCtx.fillStyle = '#FFFFFF';
-          } else {
-            hudCtx.shadowColor = '#FF7FEC';
-            hudCtx.shadowBlur = 3;
-            hudCtx.fillStyle = '#FF7FEC';
-          }
-
-          if (iconImg && iconImg.complete && iconImg.naturalWidth > 0) {
-            hudCtx.drawImage(iconImg, ix, streamY - iconSize / 2, iconSize, iconSize);
-          } else {
-            hudCtx.font = '10px ui-monospace, "Courier New", monospace';
-            hudCtx.textAlign = 'center';
-            hudCtx.textBaseline = 'middle';
-            hudCtx.fillText(svc.name.slice(0, 3), ix + iconSize / 2, streamY);
-          }
-          hudCtx.restore();
-        });
-      }
-
       // ==========================================================
-      // 4. THE CIRCULAR CD DISCS CAROUSEL (Exact Image 1 Spec)
+      // 4. CIRCULAR CD DISCS CAROUSEL (Active Cover + Silver Holographic Side Discs!)
       // ==========================================================
-      const isVeryShort = height < 500; // landscape phone or very compact screen
-      const _boxH = isMobile ? 46 : 56;
-      const _boxGap = isMobile ? (isVeryShort ? 28 : 48) : 75; // smaller gap on landscape
-      const _bottomH = isMobile ? 48 : 42;
-      const _safeBot = isMobile ? 4 : 8;
-
-      // Ideal radius from width
-      let cdRadius = isMobile
-        ? Math.min(width * 0.25, 94)
-        : Math.min(width * 0.135, 136);
-
-      // Shrink radius if vertical space is insufficient (landscape / short phone)
-      const infoEndY = streamY + (isMobile ? (isVeryShort ? 8 : 14) : 18);
-      const availV = height - infoEndY - _bottomH - _safeBot - _boxH - _boxGap;
-      const maxRadiusH = Math.floor((availV - 8) / 2);
-      if (maxRadiusH > 0 && maxRadiusH < cdRadius) {
-        cdRadius = Math.max(isMobile ? (isVeryShort ? 40 : 52) : 68, maxRadiusH);
-      }
-
-      const cdDiameter = cdRadius * 2;
-      const cdGap = isMobile ? 22 : 32;
-      const cdSpacing = cdDiameter + cdGap;
-
-      // Clamp cdCenterY so disc + controls never overlap bottom bar
-      const idealCdY = Math.round(height * 0.52);
-      const minCdY = infoEndY + cdRadius + 8;
-      const maxCdY = height - _bottomH - _safeBot - _boxH - _boxGap - cdRadius;
-      const cdCenterY = Math.max(minCdY, Math.min(idealCdY, maxCdY));
-
       this.hitAreas.discs = [];
 
-      // Range of visible discs: render -3 to +3
       const centerIdx = Math.round(this.currentTrackPos);
-      const renderMin = Math.max(0, centerIdx - 3);
-      const renderMax = Math.min(tracks.length - 1, centerIdx + 3);
+      const renderMin = Math.max(0, centerIdx - 4);
+      const renderMax = Math.min(tracks.length - 1, centerIdx + 4);
 
       for (let idx = renderMin; idx <= renderMax; idx++) {
         const track = tracks[idx];
         const relPos = idx - this.currentTrackPos;
         const screenX = centerX + relPos * cdSpacing;
 
-        // Cull off screen
-        if (screenX < -cdRadius || screenX > width + cdRadius) continue;
+        if (screenX < -cdRadius - 20 || screenX > width + cdRadius + 20) continue;
 
         const dist = Math.abs(relPos);
         const isCenterDisc = dist < 0.45;
-
-        // Dim non-center discs slightly, active center disc is 1.0 brightness
-        const alpha = Math.max(0.35, 1.0 - dist * 0.35);
+        // Smooth morph: 0 = full vivid cover art (center), 1 = silver holographic CD (side!)
+        const silverMix = Math.min(1, Math.max(0, (dist - 0.12) / 0.58));
+        const alpha = Math.max(0.55, 1.0 - dist * 0.14);
 
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -528,64 +731,78 @@ export class PlaylistPlayerRenderer {
         ctx.arc(0, 0, cdRadius, 0, Math.PI * 2);
         ctx.clip();
 
-        // --- 2. ALBUM ARTWORK ROTATING IF ACTIVE ---
-        ctx.save();
-        if (isCenterDisc && this.isPlaying) {
-          ctx.rotate(this.discSpinAngle);
+        // --- 2. SILVER HOLOGRAPHIC CD BASE (Visible on side discs + smooth transition!) ---
+        if (silverMix > 0.02) {
+          drawSilverHolographicCd(ctx, cdRadius, idx * 0.85 + relPos * 0.35);
         }
 
-        const artwork = this.artworkCache.get(track.artworkUrl || '');
-        if (artwork && artwork.complete && artwork.naturalWidth > 0) {
-          ctx.drawImage(artwork, -cdRadius, -cdRadius, cdDiameter, cdDiameter);
-        } else {
-          // Fallback artistic CD pattern
-          ctx.fillStyle = '#180f24';
+        // --- 3. ALBUM ARTWORK ON ACTIVE DISC (Smoothly fades in as disc enters center!) ---
+        if (silverMix < 0.98) {
+          ctx.save();
+          ctx.globalAlpha = alpha * (1 - silverMix);
+          if (isCenterDisc && this.isPlaying) {
+            ctx.rotate(this.discSpinAngle);
+          }
+
+          const artwork = this.artworkCache.get(track.artworkUrl || '');
+          if (artwork && artwork.complete && artwork.naturalWidth > 0) {
+            ctx.drawImage(artwork, -cdRadius, -cdRadius, cdDiameter, cdDiameter);
+          } else {
+            // Sleek silver-tinted printed disc fallback when cover hasn't loaded
+            drawSilverHolographicCd(ctx, cdRadius, 0.4);
+            ctx.fillStyle = 'rgba(18, 12, 24, 0.55)';
+            ctx.fillRect(-cdRadius, -cdRadius, cdDiameter, cdDiameter);
+            ctx.fillStyle = '#FF7FEC';
+            ctx.font = `bold ${isMobile ? 11 : 13}px "Merchant Copy", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(track.name.slice(0, 18), 0, -cdRadius * 0.48);
+          }
+
+          // Subtle glossy CD surface reflection on cover art
+          const sheen = ctx.createLinearGradient(-cdRadius, -cdRadius, cdRadius, cdRadius);
+          sheen.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+          sheen.addColorStop(0.35, 'rgba(255, 255, 255, 0.0)');
+          sheen.addColorStop(0.65, 'rgba(255, 127, 236, 0.05)');
+          sheen.addColorStop(1, 'rgba(255, 255, 255, 0.14)');
+          ctx.fillStyle = sheen;
           ctx.fillRect(-cdRadius, -cdRadius, cdDiameter, cdDiameter);
-          ctx.fillStyle = '#FF7FEC';
-          ctx.font = '12px ui-monospace, "Courier New", monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(track.name.slice(0, 16), 0, -10);
+          ctx.restore();
         }
-        ctx.restore();
 
-        // --- 3. CD SURFACE IRIDESCENCE & LIGHTING REFLECTION ---
-        const sheen = ctx.createLinearGradient(-cdRadius, -cdRadius, cdRadius, cdRadius);
-        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
-        sheen.addColorStop(0.3, 'rgba(0, 245, 212, 0.08)');
-        sheen.addColorStop(0.5, 'rgba(255, 127, 236, 0.08)');
-        sheen.addColorStop(0.7, 'rgba(255, 255, 255, 0.05)');
-        sheen.addColorStop(1, 'rgba(255, 255, 255, 0.22)');
-        ctx.fillStyle = sheen;
-        ctx.fill();
-
-        // --- 4. TRANSPARENT PLASTIC CENTER HUB & SPINDLE HOLE ---
+        // --- 4. REALISTIC TRANSLUCENT GLASS CD CENTER HUB & SPINDLE HOLE ---
+        // Frosted clear acrylic outer hub ring (matches Image 1!)
         ctx.beginPath();
-        ctx.arc(0, 0, cdRadius * 0.35, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(12, 10, 16, 0.88)';
+        ctx.arc(0, 0, cdRadius * 0.28, 0, Math.PI * 2);
+        ctx.fillStyle = silverMix > 0.5 ? 'rgba(65, 65, 72, 0.55)' : 'rgba(180, 180, 190, 0.24)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.strokeStyle = silverMix > 0.5 ? 'rgba(150, 150, 160, 0.35)' : 'rgba(255, 255, 255, 0.52)';
         ctx.lineWidth = 1.2;
         ctx.stroke();
 
+        // Inner clamping ring
         ctx.beginPath();
-        ctx.arc(0, 0, cdRadius * 0.24, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(0, 0, cdRadius * 0.12, 0, Math.PI * 2);
-        ctx.fillStyle = '#000000';
+        ctx.arc(0, 0, cdRadius * 0.20, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(22, 20, 26, 0.48)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
         ctx.lineWidth = 1;
         ctx.stroke();
 
+        // Dark center spindle hole
         ctx.beginPath();
-        ctx.arc(0, 0, cdRadius - 0.5, 0, Math.PI * 2);
-        ctx.strokeStyle = isCenterDisc ? 'rgba(255, 127, 236, 0.6)' : 'rgba(100, 100, 100, 0.3)';
-        ctx.lineWidth = 1.2;
+        ctx.arc(0, 0, cdRadius * 0.11, 0, Math.PI * 2);
+        ctx.fillStyle = '#0c0a0d';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+
+        // Clean outer metallic rim
+        ctx.beginPath();
+        ctx.arc(0, 0, cdRadius - 0.6, 0, Math.PI * 2);
+        ctx.strokeStyle = isCenterDisc ? 'rgba(255, 255, 255, 0.45)' : 'rgba(200, 200, 210, 0.22)';
+        ctx.lineWidth = 1.1;
         ctx.stroke();
 
         ctx.restore();
@@ -600,15 +817,15 @@ export class PlaylistPlayerRenderer {
         // Pink pixel heart below CD disc if track is liked
         const isTrackLiked = this.likedTracks.has(String(track.id)) || this.likedTracks.has(track.id);
         if (isTrackLiked) {
-          const heartW = 21;
-          const heartH = 18;
+          const heartW = 19;
+          const heartH = 16;
           const heartX = screenX - heartW / 2;
-          const heartY = cdCenterY + cdRadius + (isMobile ? 14 : 20);
+          const heartY = cdCenterY + cdRadius + (isMobile ? 10 : 14);
 
           hudCtx.save();
           hudCtx.globalAlpha = alpha;
           hudCtx.shadowColor = '#FF7FEC';
-          hudCtx.shadowBlur = 6;
+          hudCtx.shadowBlur = 5;
           const trackHeart = this.controlImages.get('track-heart');
           if (trackHeart && trackHeart.complete && trackHeart.naturalWidth > 0) {
             hudCtx.drawImage(trackHeart, heartX, heartY, heartW, heartH);
@@ -620,37 +837,44 @@ export class PlaylistPlayerRenderer {
       }
 
       // ==========================================================
-      // 5. FOUR CONTROL BOXES BELOW DISCS: [ ♥ ]  [ ▶/❚❚ ]  [ ►► ]  [ 📜 LRC ]
+      // 5. THREE CONTROL BOXES BELOW ACTIVE DISC: [ ♥ ]  [ ▶/❚❚ ]  [ ►► ]
       // ==========================================================
-      const boxW = isMobile ? 60 : 74;
-      const boxH = _boxH; // reuse the pre-computed value (46 mobile / 56 desktop)
-      const boxGap = isMobile ? 8 : 11;
+      const boxGap = isMobile ? 8 : 10;
 
-      const totalBoxesW = boxW * 4 + boxGap * 3;
-      const startBoxX = centerX - totalBoxesW / 2;
-
-      // controlsY: placed exactly _boxGap below the disc bottom, clamped above bottom bar
-      const controlsYRaw = cdCenterY + cdRadius + (isMobile ? _boxGap : _boxGap);
-      const controlsYMax = height - _bottomH - _safeBot - boxH;
-      const controlsY = Math.min(controlsYRaw, controlsYMax);
+      const totalBoxesW = boxW * 3 + boxGap * 2;
+      const startBoxX = Math.round(centerX - totalBoxesW / 2);
 
       // --- Box 1: [ ♥ ] Heart button ---
       const box1X = startBoxX;
       this.hitAreas.heartBox = { x: box1X, y: controlsY, w: boxW, h: boxH };
       const isHeartHover = this.hoveredElement === 'heartBox';
-      const heartSpriteName = isHeartHover ? 'heart-hover' : 'heart';
+      const isCurrentLiked =
+        this.likedTracks.has(String(currentTrack.id)) || this.likedTracks.has(currentTrack.id);
+      const heartSpriteName = isHeartHover
+        ? 'heart-hover'
+        : isCurrentLiked
+          ? 'heart-active'
+          : 'heart';
       const heartSprite = this.controlImages.get(heartSpriteName);
 
       hudCtx.save();
+      hudCtx.imageSmoothingEnabled = true;
+      hudCtx.imageSmoothingQuality = 'high';
       if (heartSprite && heartSprite.complete && heartSprite.naturalWidth > 0) {
         hudCtx.drawImage(heartSprite, box1X, controlsY, boxW, boxH);
       } else {
-        hudCtx.fillStyle = isHeartHover ? '#FF7FEC' : '#000000';
+        hudCtx.fillStyle = isHeartHover || isCurrentLiked ? '#FF7FEC' : '#000000';
         hudCtx.fillRect(box1X, controlsY, boxW, boxH);
         hudCtx.strokeStyle = '#FF7FEC';
         hudCtx.lineWidth = 1.5;
         hudCtx.strokeRect(box1X, controlsY, boxW, boxH);
-        drawPixelHeart(hudCtx, box1X + boxW / 2, controlsY + boxH / 2, isHeartHover ? '#000000' : '#FF7FEC', isMobile ? 2.0 : 2.5);
+        drawPixelHeart(
+          hudCtx,
+          box1X + boxW / 2,
+          controlsY + boxH / 2,
+          isHeartHover || isCurrentLiked ? '#000000' : '#FF7FEC',
+          isMobile ? 2.0 : 2.3
+        );
       }
       hudCtx.restore();
 
@@ -665,6 +889,8 @@ export class PlaylistPlayerRenderer {
       const playSprite = this.controlImages.get(playSpriteName);
 
       hudCtx.save();
+      hudCtx.imageSmoothingEnabled = true;
+      hudCtx.imageSmoothingQuality = 'high';
       if (playSprite && playSprite.complete && playSprite.naturalWidth > 0) {
         hudCtx.drawImage(playSprite, box2X, controlsY, boxW, boxH);
       } else {
@@ -675,9 +901,9 @@ export class PlaylistPlayerRenderer {
         hudCtx.strokeRect(box2X, controlsY, boxW, boxH);
         const iconColor = isPlayHover ? '#000000' : '#FF7FEC';
         if (this.isPlaying) {
-          drawPixelPause(hudCtx, box2X + boxW / 2, controlsY + boxH / 2, iconColor, isMobile ? 1.0 : 1.2);
+          drawPixelPause(hudCtx, box2X + boxW / 2, controlsY + boxH / 2, iconColor, isMobile ? 1.0 : 1.15);
         } else {
-          drawPixelPlay(hudCtx, box2X + boxW / 2, controlsY + boxH / 2, iconColor, isMobile ? 1.0 : 1.2);
+          drawPixelPlay(hudCtx, box2X + boxW / 2, controlsY + boxH / 2, iconColor, isMobile ? 1.0 : 1.15);
         }
       }
       hudCtx.restore();
@@ -690,6 +916,8 @@ export class PlaylistPlayerRenderer {
       const skipSprite = this.controlImages.get(isNextHover ? 'skip-hover' : 'skip');
 
       hudCtx.save();
+      hudCtx.imageSmoothingEnabled = true;
+      hudCtx.imageSmoothingQuality = 'high';
       if (skipSprite && skipSprite.complete && skipSprite.naturalWidth > 0) {
         hudCtx.drawImage(skipSprite, box3X, controlsY, boxW, boxH);
       } else {
@@ -699,32 +927,8 @@ export class PlaylistPlayerRenderer {
         hudCtx.lineWidth = 1.5;
         hudCtx.strokeRect(box3X, controlsY, boxW, boxH);
         const iconColor = isNextHover ? '#000000' : '#FF7FEC';
-        drawPixelNext(hudCtx, box3X + boxW / 2, controlsY + boxH / 2, iconColor, isMobile ? 1.0 : 1.2);
+        drawPixelNext(hudCtx, box3X + boxW / 2, controlsY + boxH / 2, iconColor, isMobile ? 1.0 : 1.15);
       }
-      hudCtx.restore();
-
-      // --- Box 4: [ 📜 LRC ] Synced Lyrics button ---
-      const box4X = startBoxX + (boxW + boxGap) * 3;
-      this.hitAreas.lyricsBox = { x: box4X, y: controlsY, w: boxW, h: boxH };
-      const isLyricsHover = this.hoveredElement === 'lyricsBox';
-      const hasLyrics = Boolean(currentTrack?.lyrics && currentTrack.lyrics.trim().length > 0);
-
-      hudCtx.save();
-      const lrcBgColor = isLyricsHover ? (hasLyrics ? '#00f5d4' : '#FF7FEC') : '#000000';
-      const lrcBorderColor = hasLyrics ? '#00f5d4' : '#FF7FEC';
-      const lrcTextColor = isLyricsHover ? '#000000' : (hasLyrics ? '#00f5d4' : '#FF7FEC');
-
-      hudCtx.fillStyle = lrcBgColor;
-      hudCtx.fillRect(box4X, controlsY, boxW, boxH);
-      hudCtx.strokeStyle = lrcBorderColor;
-      hudCtx.lineWidth = 1.5;
-      hudCtx.strokeRect(box4X, controlsY, boxW, boxH);
-
-      hudCtx.fillStyle = lrcTextColor;
-      hudCtx.font = isMobile ? 'bold 11px monospace' : 'bold 13px monospace';
-      hudCtx.textAlign = 'center';
-      hudCtx.textBaseline = 'middle';
-      hudCtx.fillText('LRC', box4X + boxW / 2, controlsY + boxH / 2);
       hudCtx.restore();
 
     } else {
@@ -774,176 +978,139 @@ export class PlaylistPlayerRenderer {
     }
 
     // ==========================================================
-    // 6. BOTTOM BAR:
-    // Mobile:  [ 🎫 ]  |  [ DAILY 23 - 123 ▼ ]  |  [ 💌 ]
-    // Desktop: [ 🎫 HOW TO DEFY ]  |  [ DAILY 23 - 123 ▼ ]
-    // Attached flush against the bottom edge (media_1789922254438.png)
+    // 6. BOTTOM BAR (Exact Ausify Image 1 Spec: [ PLAYLIST ▼ | ↻ ])
     // ==========================================================
-    const bottomBoxH = isMobile ? 48 : 42;
-    const bottomRowY = height - bottomBoxH;
+    const displayName = this.playlist.name === '123' ? '031' : this.playlist.name;
+    const dayIndex = DAILY_LETTER_MAP[this.playlist.name] || 23;
+    const labelText = `DAILY ${dayIndex} - ${displayName}`;
 
+    // Remove HOW TO DEFY clutter on both desktop & mobile (matches Image 1!)
+    this.hitAreas.howToDefy = { x: 0, y: 0, w: 0, h: 0 };
+
+    const repeatW = isMobile ? 44 : 46;
+    const likesIconW = 44;
+
+    let selFontSize = isMobile ? 11.5 : 13;
+    hudCtx.font = `600 ${selFontSize}px ${CRISP_MONO_FONT}`;
+    hudCtx.letterSpacing = isMobile ? '0.6px' : '1.2px';
+    let textW = hudCtx.measureText(labelText).width;
+    const arrowW = 8;
+    const arrowGap = 8;
+    let totalContentW = textW + arrowGap + arrowW;
+
+    const minPad = isMobile ? 18 : 24;
+    let selBoxW = Math.max(isMobile ? 156 : 194, Math.ceil(totalContentW + minPad * 2));
+    const maxSelBoxW = isMobile
+      ? Math.max(132, width - repeatW - likesIconW - 36)
+      : Math.min(300, width - 260);
+    if (selBoxW > maxSelBoxW) selBoxW = maxSelBoxW;
+
+    while (totalContentW > selBoxW - 22 && selFontSize > 9.5) {
+      selFontSize -= 0.5;
+      hudCtx.font = `600 ${selFontSize}px ${CRISP_MONO_FONT}`;
+      textW = hudCtx.measureText(labelText).width;
+      totalContentW = textW + arrowGap + arrowW;
+    }
+
+    const combinedW = selBoxW + repeatW;
+    const selX = isMobile
+      ? Math.round(Math.max(12, centerX - (combinedW + 12 + likesIconW) / 2))
+      : Math.round(centerX - combinedW / 2);
+    const repeatX = selX + selBoxW;
+
+    // 1. Center-Left: [ DAILY 23 - 031 ▼ ]
+    this.hitAreas.dailySelector = {
+      x: selX,
+      y: bottomRowY,
+      w: selBoxW,
+      h: bottomBoxH,
+    };
+
+    const isSelHover = this.hoveredElement === 'dailySelector';
+    hudCtx.save();
+    hudCtx.fillStyle = isSelHover ? '#FF7FEC' : '#000000';
+    hudCtx.fillRect(selX, bottomRowY, selBoxW, bottomBoxH);
+    hudCtx.strokeStyle = '#FF7FEC';
+    hudCtx.lineWidth = 1.2;
+    hudCtx.beginPath();
+    hudCtx.moveTo(selX + 0.5, height);
+    hudCtx.lineTo(selX + 0.5, bottomRowY + 0.5);
+    hudCtx.lineTo(selX + selBoxW - 0.5, bottomRowY + 0.5);
+    hudCtx.lineTo(selX + selBoxW - 0.5, height);
+    hudCtx.stroke();
+
+    const textColor = isSelHover ? '#000000' : '#FF7FEC';
+    hudCtx.fillStyle = textColor;
+    hudCtx.font = `600 ${selFontSize}px ${CRISP_MONO_FONT}`;
+    hudCtx.letterSpacing = isMobile ? '0.6px' : '1.2px';
+    hudCtx.textAlign = 'left';
+    hudCtx.textBaseline = 'middle';
+
+    const contentStartX = Math.round(selX + (selBoxW - totalContentW) / 2);
+    hudCtx.fillText(labelText, contentStartX, Math.round(bottomRowY + bottomBoxH / 2));
+
+    const arrowCx = Math.round(contentStartX + textW + arrowGap + arrowW / 2);
+    const arrowCy = Math.round(bottomRowY + bottomBoxH / 2);
+    drawPixelDownArrow(hudCtx, arrowCx, arrowCy, textColor);
+    hudCtx.restore();
+
+    // 2. Attached Right Square: [ ↻ ] Repeat/Loop toggle (Matches Ausify Image 1!)
+    this.hitAreas.repeatBox = {
+      x: repeatX,
+      y: bottomRowY,
+      w: repeatW,
+      h: bottomBoxH,
+    };
+
+    const isRepeatHover = this.hoveredElement === 'repeatBox';
+    const isRepeatFilled = isRepeatHover || this.isRepeat;
+    hudCtx.save();
+    hudCtx.fillStyle = isRepeatFilled ? '#FF7FEC' : '#000000';
+    hudCtx.fillRect(repeatX, bottomRowY, repeatW, bottomBoxH);
+    hudCtx.strokeStyle = '#FF7FEC';
+    hudCtx.lineWidth = 1.2;
+    hudCtx.beginPath();
+    hudCtx.moveTo(repeatX, bottomRowY + 0.5);
+    hudCtx.lineTo(repeatX + repeatW - 0.5, bottomRowY + 0.5);
+    hudCtx.lineTo(repeatX + repeatW - 0.5, height);
+    hudCtx.stroke();
+
+    drawRepeatIcon(
+      hudCtx,
+      Math.round(repeatX + repeatW / 2),
+      Math.round(bottomRowY + bottomBoxH / 2),
+      isRepeatFilled ? '#000000' : '#FF7FEC'
+    );
+    hudCtx.restore();
+
+    // 3. Mobile Right Icon Button: [ 💌 ] My Likes (Desktop uses tilted pink MyLikesDrawer card!)
     if (isMobile) {
-      // --- MOBILE: 3 BUTTONS AT BOTTOM (1:1 Exact Match with Gambar 1 Referensi) ---
-      const iconBtnW = 44;
-      const dayIndex = DAILY_LETTER_MAP[this.playlist.name] || 23;
-      const labelText = `DAILY ${dayIndex} - ${this.playlist.name}`;
-
-      // Measure text and fit cleanly
-      let fontSize = 12;
-      hudCtx.font = `${fontSize}px "Merchant Copy", monospace`;
-      hudCtx.letterSpacing = '0px';
-      let textW = hudCtx.measureText(labelText).width;
-      const arrowW = 8;
-      const arrowGap = 7;
-      let totalContentW = textW + arrowGap + arrowW;
-
-      // Ideal box width: content + at least 16px padding on each side
-      const minPadding = 16;
-      let selBoxW = Math.max(164, Math.ceil(totalContentW + minPadding * 2));
-
-      // Ensure selBoxW fits within screen alongside the 2 icon buttons
-      const maxSelBoxW = Math.max(140, width - (iconBtnW * 2 + 28));
-      if (selBoxW > maxSelBoxW) {
-        selBoxW = maxSelBoxW;
-      }
-
-      // If content still exceeds selBoxW with safety padding, scale down font
-      while (totalContentW > selBoxW - 22 && fontSize > 9) {
-        fontSize -= 0.5;
-        hudCtx.font = `${fontSize}px "Merchant Copy", monospace`;
-        textW = hudCtx.measureText(labelText).width;
-        totalContentW = textW + arrowGap + arrowW;
-      }
-
-      const btnGap = Math.max(12, Math.min(42, Math.floor((width - selBoxW - iconBtnW * 2) / 2)));
-      const selX = Math.round(centerX - selBoxW / 2);
-      const leftBtnX = selX - btnGap - iconBtnW;
-      const rightBtnX = selX + selBoxW + btnGap;
-
-      // 1. Left Icon Button: [ 🎫 ] (How to Defy)
-      this.hitAreas.howToDefy = {
-        x: leftBtnX,
-        y: bottomRowY,
-        w: iconBtnW,
-        h: bottomBoxH,
-      };
-
-      const isDefyHover = this.hoveredElement === 'howToDefy';
-      hudCtx.save();
-      hudCtx.fillStyle = isDefyHover ? '#FF7FEC' : '#000000';
-      hudCtx.fillRect(leftBtnX, bottomRowY, iconBtnW, bottomBoxH);
-      hudCtx.strokeStyle = '#FF7FEC';
-      hudCtx.lineWidth = 1.5;
-      hudCtx.beginPath();
-      hudCtx.moveTo(leftBtnX, height);
-      hudCtx.lineTo(leftBtnX, bottomRowY);
-      hudCtx.lineTo(leftBtnX + iconBtnW, bottomRowY);
-      hudCtx.lineTo(leftBtnX + iconBtnW, height);
-      hudCtx.stroke();
-
-      // Ticket icon inside left box (centered horizontally, 6px below top border)
-      const tW = 19;
-      const tH = 27;
-      const tX = Math.round(leftBtnX + (iconBtnW - tW) / 2);
-      const tY = bottomRowY + 6;
-      const tColor = isDefyHover ? '#000000' : '#FF7FEC';
-      hudCtx.strokeStyle = tColor;
-      hudCtx.lineWidth = 1.3;
-
-      hudCtx.beginPath();
-      hudCtx.moveTo(tX, tY);
-      hudCtx.lineTo(tX + tW, tY);
-      hudCtx.lineTo(tX + tW, tY + tH);
-      // 3 teeth wavy stub
-      hudCtx.lineTo(tX + tW - 3, tY + tH - 3.5);
-      hudCtx.lineTo(tX + tW - 6.5, tY + tH);
-      hudCtx.lineTo(tX + tW - 9.5, tY + tH - 3.5);
-      hudCtx.lineTo(tX + tW - 13, tY + tH);
-      hudCtx.lineTo(tX + tW - 16, tY + tH - 3.5);
-      hudCtx.lineTo(tX, tY + tH);
-      hudCtx.closePath();
-      hudCtx.stroke();
-
-      // Checkmark
-      hudCtx.beginPath();
-      hudCtx.moveTo(tX + 5, tY + 10);
-      hudCtx.lineTo(tX + 8, tY + 13);
-      hudCtx.lineTo(tX + 14, tY + 7);
-      hudCtx.stroke();
-
-      // Lines
-      hudCtx.beginPath();
-      hudCtx.moveTo(tX + 4.5, tY + 16.5);
-      hudCtx.lineTo(tX + 14.5, tY + 16.5);
-      hudCtx.stroke();
-      hudCtx.beginPath();
-      hudCtx.moveTo(tX + 4.5, tY + 20);
-      hudCtx.lineTo(tX + 14.5, tY + 20);
-      hudCtx.stroke();
-      hudCtx.restore();
-
-      // 2. Center Button: [ DAILY 23 - 123 ▼ ] (Play List)
-      this.hitAreas.dailySelector = {
-        x: selX,
-        y: bottomRowY,
-        w: selBoxW,
-        h: bottomBoxH,
-      };
-
-      const isSelHover = this.hoveredElement === 'dailySelector';
-      hudCtx.save();
-      hudCtx.fillStyle = isSelHover ? '#FF7FEC' : '#000000';
-      hudCtx.fillRect(selX, bottomRowY, selBoxW, bottomBoxH);
-      hudCtx.strokeStyle = '#FF7FEC';
-      hudCtx.lineWidth = 1.5;
-      hudCtx.beginPath();
-      hudCtx.moveTo(selX, height);
-      hudCtx.lineTo(selX, bottomRowY);
-      hudCtx.lineTo(selX + selBoxW, bottomRowY);
-      hudCtx.lineTo(selX + selBoxW, height);
-      hudCtx.stroke();
-
-      const textColor = isSelHover ? '#000000' : '#FF7FEC';
-      hudCtx.fillStyle = textColor;
-      hudCtx.font = `${fontSize}px "Merchant Copy", monospace`;
-      hudCtx.letterSpacing = '0px';
-      hudCtx.textAlign = 'left';
-      hudCtx.textBaseline = 'middle';
-
-      const contentStartX = Math.round(selX + (selBoxW - totalContentW) / 2);
-      hudCtx.fillText(labelText, contentStartX, bottomRowY + bottomBoxH / 2);
-
-      const arrowCx = Math.round(contentStartX + textW + arrowGap + arrowW / 2);
-      const arrowCy = Math.round(bottomRowY + bottomBoxH / 2);
-      drawPixelDownArrow(hudCtx, arrowCx, arrowCy, textColor);
-      hudCtx.restore();
-
-      // 3. Right Icon Button: [ 💌 ] (My Likes)
+      const rightBtnX = repeatX + repeatW + 12;
       this.hitAreas.myLikesCard = {
         x: rightBtnX,
         y: bottomRowY,
-        w: iconBtnW,
+        w: likesIconW,
         h: bottomBoxH,
       };
 
       const isLikesHover = this.hoveredElement === 'myLikesCard';
       hudCtx.save();
       hudCtx.fillStyle = isLikesHover ? '#FF7FEC' : '#000000';
-      hudCtx.fillRect(rightBtnX, bottomRowY, iconBtnW, bottomBoxH);
+      hudCtx.fillRect(rightBtnX, bottomRowY, likesIconW, bottomBoxH);
       hudCtx.strokeStyle = '#FF7FEC';
-      hudCtx.lineWidth = 1.5;
+      hudCtx.lineWidth = 1.4;
       hudCtx.beginPath();
       hudCtx.moveTo(rightBtnX, height);
       hudCtx.lineTo(rightBtnX, bottomRowY);
-      hudCtx.lineTo(rightBtnX + iconBtnW, bottomRowY);
-      hudCtx.lineTo(rightBtnX + iconBtnW, height);
+      hudCtx.lineTo(rightBtnX + likesIconW, bottomRowY);
+      hudCtx.lineTo(rightBtnX + likesIconW, height);
       hudCtx.stroke();
 
       const listSprite = this.controlImages.get(isLikesHover ? 'list-hover' : 'list');
       const lW = 19;
-      const lH = 28;
-      const lX = Math.round(rightBtnX + (iconBtnW - lW) / 2);
-      const lY = bottomRowY + 6;
+      const lH = 27;
+      const lX = Math.round(rightBtnX + (likesIconW - lW) / 2);
+      const lY = bottomRowY + 7;
       if (listSprite && listSprite.complete && listSprite.naturalWidth > 0) {
         hudCtx.drawImage(listSprite, lX, lY, lW, lH);
       } else {
@@ -954,121 +1121,7 @@ export class PlaylistPlayerRenderer {
         drawPixelHeart(hudCtx, lX + lW / 2, lY + lH / 2, lColor, 1.2);
       }
       hudCtx.restore();
-
     } else {
-      // --- DESKTOP BOTTOM BAR ---
-      const defyText = 'HOW TO DEFY';
-      hudCtx.font = '14px "Merchant Copy", monospace';
-      hudCtx.letterSpacing = '1px';
-      const defyBoxW = 184;
-      const defyX = 18;
-
-      this.hitAreas.howToDefy = {
-        x: defyX,
-        y: bottomRowY,
-        w: defyBoxW,
-        h: bottomBoxH,
-      };
-
-      const isDefyHover = this.hoveredElement === 'howToDefy';
-      hudCtx.save();
-      if (isDefyHover) {
-        hudCtx.fillStyle = '#FF7FEC';
-        hudCtx.fillRect(defyX, bottomRowY, defyBoxW, bottomBoxH);
-        hudCtx.strokeStyle = '#FF7FEC';
-      } else {
-        hudCtx.fillStyle = '#000000';
-        hudCtx.fillRect(defyX, bottomRowY, defyBoxW, bottomBoxH);
-        hudCtx.strokeStyle = '#FF7FEC';
-      }
-      hudCtx.lineWidth = 1.5;
-      hudCtx.beginPath();
-      hudCtx.moveTo(defyX, height);
-      hudCtx.lineTo(defyX, bottomRowY);
-      hudCtx.lineTo(defyX + defyBoxW, bottomRowY);
-      hudCtx.lineTo(defyX + defyBoxW, height);
-      hudCtx.stroke();
-
-      const ticketX = defyX + 14;
-      const ticketY = bottomRowY + 7;
-      const ticketW = 18;
-      const ticketH = 27;
-      const ticketColor = isDefyHover ? '#000000' : '#FF7FEC';
-      hudCtx.strokeStyle = ticketColor;
-      hudCtx.lineWidth = 1.2;
-
-      hudCtx.beginPath();
-      hudCtx.moveTo(ticketX, ticketY + ticketH);
-      hudCtx.lineTo(ticketX, ticketY);
-      hudCtx.lineTo(ticketX + ticketW, ticketY);
-      hudCtx.lineTo(ticketX + ticketW, ticketY + ticketH);
-      hudCtx.lineTo(ticketX + ticketW * 0.75, ticketY + ticketH - 3);
-      hudCtx.lineTo(ticketX + ticketW * 0.5, ticketY + ticketH);
-      hudCtx.lineTo(ticketX + ticketW * 0.25, ticketY + ticketH - 3);
-      hudCtx.closePath();
-      hudCtx.stroke();
-
-      hudCtx.beginPath();
-      hudCtx.moveTo(ticketX + 4.5, ticketY + 8.5);
-      hudCtx.lineTo(ticketX + 7.5, ticketY + 11.5);
-      hudCtx.lineTo(ticketX + 13.5, ticketY + 5.5);
-      hudCtx.stroke();
-
-      hudCtx.beginPath();
-      hudCtx.moveTo(ticketX + 4.5, ticketY + 16);
-      hudCtx.lineTo(ticketX + 13.5, ticketY + 16);
-      hudCtx.stroke();
-
-      hudCtx.fillStyle = ticketColor;
-      hudCtx.textAlign = 'left';
-      hudCtx.textBaseline = 'middle';
-      hudCtx.fillText(defyText, ticketX + ticketW + 12, bottomRowY + bottomBoxH / 2);
-      hudCtx.restore();
-
-      // --- Bottom Selector: [ DAILY [Index] - [Name] ▼ ] ---
-      const dayIndex = DAILY_LETTER_MAP[this.playlist.name] || 23;
-      const labelText = `DAILY ${dayIndex} - ${this.playlist.name}`;
-      hudCtx.font = '14px "Merchant Copy", monospace';
-      hudCtx.letterSpacing = '1px';
-      const textW = hudCtx.measureText(labelText).width;
-      const arrowW = 8;
-      const arrowGap = 8;
-      const totalContentW = textW + arrowGap + arrowW;
-      const selBoxW = Math.max(194, Math.ceil(totalContentW + 36));
-      const selX = centerX - selBoxW / 2;
-
-      this.hitAreas.dailySelector = {
-        x: selX,
-        y: bottomRowY,
-        w: selBoxW,
-        h: bottomBoxH,
-      };
-
-      const isSelHover = this.hoveredElement === 'dailySelector';
-      hudCtx.save();
-      hudCtx.fillStyle = isSelHover ? '#FF7FEC' : '#000000';
-      hudCtx.fillRect(selX, bottomRowY, selBoxW, bottomBoxH);
-      hudCtx.strokeStyle = '#FF7FEC';
-      hudCtx.lineWidth = 1.5;
-      hudCtx.beginPath();
-      hudCtx.moveTo(selX, height);
-      hudCtx.lineTo(selX, bottomRowY);
-      hudCtx.lineTo(selX + selBoxW, bottomRowY);
-      hudCtx.lineTo(selX + selBoxW, height);
-      hudCtx.stroke();
-
-      const textColor = isSelHover ? '#000000' : '#FF7FEC';
-      hudCtx.fillStyle = textColor;
-      hudCtx.textAlign = 'left';
-      hudCtx.textBaseline = 'middle';
-      const contentStartX = Math.round(selX + (selBoxW - totalContentW) / 2);
-      hudCtx.fillText(labelText, contentStartX, bottomRowY + bottomBoxH / 2);
-
-      const arrowCx = Math.round(contentStartX + textW + arrowGap + arrowW / 2);
-      const arrowCy = Math.round(bottomRowY + bottomBoxH / 2);
-      drawPixelDownArrow(hudCtx, arrowCx, arrowCy, textColor);
-      hudCtx.restore();
-
       this.hitAreas.myLikesCard = { x: 0, y: 0, w: 0, h: 0 };
     }
   }
@@ -1078,6 +1131,7 @@ export class PlaylistPlayerRenderer {
       mouseX >= box.x && mouseX <= box.x + box.w && mouseY >= box.y && mouseY <= box.y + box.h;
 
     if (check(this.hitAreas.logo)) return 'logo';
+    if (check(this.hitAreas.backBtn)) return 'backBtn';
     if (check(this.hitAreas.whatIsAusify)) return 'whatIsAusify';
     if (check(this.hitAreas.heartBox)) return 'heartBox';
     if (check(this.hitAreas.playBox)) return 'playBox';
@@ -1086,6 +1140,7 @@ export class PlaylistPlayerRenderer {
     if (this.hitAreas.goToDashboard && check(this.hitAreas.goToDashboard)) return 'goToDashboard';
     if (check(this.hitAreas.howToDefy)) return 'howToDefy';
     if (check(this.hitAreas.dailySelector)) return 'dailySelector';
+    if (check(this.hitAreas.repeatBox)) return 'repeatBox';
     if (check(this.hitAreas.myLikesCard)) return 'myLikesCard';
 
     // Discs
@@ -1104,6 +1159,96 @@ export class PlaylistPlayerRenderer {
 
     return null;
   }
+}
+
+function drawSilverHolographicCd(
+  ctx: CanvasRenderingContext2D,
+  radius: number,
+  angleOffset: number
+) {
+  // Metallic silver radial base
+  const base = ctx.createRadialGradient(0, 0, radius * 0.14, 0, 0, radius);
+  base.addColorStop(0, '#44444b');
+  base.addColorStop(0.28, '#5f5f68');
+  base.addColorStop(0.62, '#70707a');
+  base.addColorStop(0.88, '#5b5b64');
+  base.addColorStop(1, '#47474f');
+  ctx.fillStyle = base;
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+
+  // Subtle holographic conical rainbow diffraction streaks (Ausify silver CD reflection)
+  if (typeof ctx.createConicGradient === 'function') {
+    const conic = ctx.createConicGradient(angleOffset, 0, 0);
+    conic.addColorStop(0.0, 'rgba(255, 255, 255, 0.22)');
+    conic.addColorStop(0.08, 'rgba(130, 235, 215, 0.16)');
+    conic.addColorStop(0.16, 'rgba(255, 140, 225, 0.16)');
+    conic.addColorStop(0.25, 'rgba(120, 120, 130, 0.06)');
+    conic.addColorStop(0.38, 'rgba(20, 20, 25, 0.24)');
+    conic.addColorStop(0.50, 'rgba(255, 255, 255, 0.20)');
+    conic.addColorStop(0.58, 'rgba(145, 240, 175, 0.15)');
+    conic.addColorStop(0.66, 'rgba(175, 150, 255, 0.16)');
+    conic.addColorStop(0.76, 'rgba(110, 110, 120, 0.05)');
+    conic.addColorStop(0.88, 'rgba(20, 20, 25, 0.22)');
+    conic.addColorStop(1.0, 'rgba(255, 255, 255, 0.22)');
+    ctx.fillStyle = conic;
+    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  }
+
+  // Subtle top-left studio sheen
+  const gloss = ctx.createLinearGradient(-radius, -radius, radius, radius);
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+  gloss.addColorStop(0.5, 'rgba(255, 255, 255, 0.0)');
+  gloss.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
+  ctx.fillStyle = gloss;
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+}
+
+function drawRepeatIcon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  color: string
+) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'square';
+  const w = 7;
+  const h = 5;
+
+  // Top arrow (left -> right -> down)
+  ctx.beginPath();
+  ctx.moveTo(cx - w, cy);
+  ctx.lineTo(cx - w, cy - h);
+  ctx.lineTo(cx + w, cy - h);
+  ctx.lineTo(cx + w, cy - 1);
+  ctx.stroke();
+
+  // Bottom arrow (right -> left -> up)
+  ctx.beginPath();
+  ctx.moveTo(cx + w, cy + 1);
+  ctx.lineTo(cx + w, cy + h);
+  ctx.lineTo(cx - w, cy + h);
+  ctx.lineTo(cx - w, cy + 2);
+  ctx.stroke();
+
+  // Right downward arrowhead
+  ctx.beginPath();
+  ctx.moveTo(cx + w - 3, cy - 2);
+  ctx.lineTo(cx + w + 3, cy - 2);
+  ctx.lineTo(cx + w, cy + 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Left upward arrowhead
+  ctx.beginPath();
+  ctx.moveTo(cx - w - 3, cy + 2);
+  ctx.lineTo(cx - w + 3, cy + 2);
+  ctx.lineTo(cx - w, cy - 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawPixelHeart(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string, scale = 2.1) {
