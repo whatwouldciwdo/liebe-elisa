@@ -413,7 +413,7 @@ export default function MyLikesDrawer({
           <div className="flex items-center justify-center gap-2 text-[#FF7FEC]">
             <span className="text-xs sm:text-sm select-none">✳</span>
             <span className="font-['Merchant_Copy',monospace] text-xs sm:text-sm font-bold tracking-wider">
-              Search. Listen. Defy.
+              Songs chosen for you
             </span>
             <span className="text-xs sm:text-sm select-none">✳</span>
           </div>
@@ -511,7 +511,7 @@ export default function MyLikesDrawer({
         {/* Middle Black Bar */}
         <div className="h-7 bg-black flex items-center justify-center px-3 text-[#2ee68b] border-y border-black shrink-0">
           <span className="font-['Merchant_Copy',monospace] text-[10px] sm:text-[11px] font-bold tracking-widest uppercase">
-            ✳ STREAM NOW ✳
+            ✳ LISTEN ON ✳
           </span>
         </div>
 
@@ -519,7 +519,7 @@ export default function MyLikesDrawer({
         <div className="grid grid-cols-3 gap-2 p-3 text-black flex-1 items-center">
           {/* 1. Amazon Music */}
           <a
-            href={`https://music.amazon.com.au/search/${encodeURIComponent(
+            href={`https://music.amazon.com/search/${encodeURIComponent(
               `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
             )}`}
             target="_blank"
@@ -546,7 +546,7 @@ export default function MyLikesDrawer({
 
           {/* 2. Apple Music */}
           <a
-            href={`https://music.apple.com/au/search?term=${encodeURIComponent(
+            href={`https://music.apple.com/search?term=${encodeURIComponent(
               `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
             )}`}
             target="_blank"
@@ -575,7 +575,7 @@ export default function MyLikesDrawer({
 
           {/* 3. Qobuz */}
           <a
-            href={`https://www.qobuz.com/au-en/search/tracks/${encodeURIComponent(
+            href={`https://www.qobuz.com/search?q=${encodeURIComponent(
               `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
             )}`}
             target="_blank"
@@ -687,7 +687,7 @@ export default function MyLikesDrawer({
         {/* Lower Black Bar */}
         <div className="h-7 bg-black flex items-center justify-center px-3 text-[#2ee68b] border-y border-black shrink-0">
           <span className="font-['Merchant_Copy',monospace] text-[10px] sm:text-[11px] font-bold tracking-widest uppercase">
-            ✳ SPREAD THE WORD ✳
+            ✳ KEEP THIS SONG ✳
           </span>
         </div>
 
@@ -725,7 +725,7 @@ export default function MyLikesDrawer({
 
             {/* Button Text */}
             <span className="relative z-10 font-['Instrument_Serif',Georgia,serif] text-xl sm:text-2xl text-black tracking-wider leading-none select-none">
-              SHARE THIS TRACK
+              SEND THIS SONG
             </span>
           </button>
         </div>
