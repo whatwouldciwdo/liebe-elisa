@@ -197,6 +197,8 @@ export class DailyRenderer {
   public dragVelocity = 0;
 
   public hoveredElement: string | null = null;
+  /** Space reserved at the bottom for the global mini player (px). */
+  public bottomInset = 0;
   public hitAreas: DailyHitAreas = {
     logo: { x: 0, y: 0, w: 0, h: 0 },
     home: { x: 0, y: 0, w: 0, h: 0 },
@@ -387,7 +389,7 @@ export class DailyRenderer {
     // 2. COMPUTE VERTICALLY CENTERED SELECTION STACK (WEB + MOBILE)
     // ==========================================================
     const topSafe = homeY + 24;
-    const bottomSafe = height - (isMobile ? 24 : 32);
+    const bottomSafe = height - (isMobile ? 24 : 32) - this.bottomInset;
     const availH = Math.max(300, bottomSafe - topSafe);
 
     const hasSub1 = Boolean(this.config.subtitleLine1?.trim());

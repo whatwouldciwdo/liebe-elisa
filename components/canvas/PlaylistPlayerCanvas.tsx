@@ -10,6 +10,8 @@ import {
   computePlayerLayout,
 } from '@/lib/playlistPlayerRenderer';
 import { sound } from '@/lib/audio';
+import * as globalAudio from '@/lib/globalAudio';
+import { useGlobalAudio } from '@/lib/globalAudio';
 import SyncedLyricsModal from '@/components/modals/SyncedLyricsModal';
 import TrackInfoOverlay from '@/components/player/TrackInfoOverlay';
 import MiniLyricsOverlay from '@/components/player/MiniLyricsOverlay';
@@ -89,13 +91,11 @@ export default function PlaylistPlayerCanvas({
 }: PlaylistPlayerCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const router = useRouter();
 
   const [activeTrackIndex, setActiveTrackIndex] = useState(initialTrackIndex);
-  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [visualPlaying, setVisualPlaying] = useState(false);
+  const audioSnap = useGlobalAudio();
   const [isLyricsModalOpen, setIsLyricsModalOpen] = useState(false);
   const [isMiniLyricsHidden, setIsMiniLyricsHidden] = useState(false);
   const [justDockedLyrics, setJustDockedLyrics] = useState(false);
@@ -131,6 +131,26 @@ export default function PlaylistPlayerCanvas({
   const rendererInstanceRef = useRef<PlaylistPlayerRenderer | null>(null);
 
   const currentTrack = playlist.tracks[activeTrackIndex] || playlist.tracks[0];
+
+  // Shared app-wide audio: it keeps playing after leaving this page (mini player takes over)
+  const globalTrack = audioSnap.nowPlaying
+    ? audioSnap.nowPlaying.tracks[audioSnap.nowPlaying.index]
+    : null;
+  const ownsCurrentTrack =
+    !!currentTrack &&
+    !!globalTrack &&
+    String(globalTrack.id) === String(currentTrack.id) &&
+    globalTrack.audioUrl === currentTrack.audioUrl;
+  const isAudioPlaying = currentTrack?.audioUrl
+    ? ownsCurrentTrack && audioSnap.isPlaying
+    : visualPlaying;
+  const currentTime = ownsCurrentTrack ? audioSnap.currentTime : 0;
+  const duration = ownsCurrentTrack
+    ? audioSnap.duration || currentTrack?.duration || 0
+    : currentTrack?.duration || 0;
+
+  const isAudioPlayingRef = useRef(isAudioPlaying);
+  isAudioPlayingRef.current = isAudioPlaying;
 
   const overlayLayout = useMemo(() => {
     if (!viewport.width || !viewport.height) return null;
@@ -174,56 +194,121 @@ export default function PlaylistPlayerCanvas({
     }
   }, [initialTrackIndex]);
 
+  const buildQueue = useCallback(
+    (index: number): globalAudio.NowPlaying => ({
+      playlistId: playlist.id,
+      tracks: playlist.tracks,
+      index,
+      returnPath: typeof window !== 'undefined' ? window.location.pathname : '/daily',
+    }),
+    [playlist.id, playlist.tracks]
+  );
+
   // Play / Pause audio handler
   const togglePlayAudio = useCallback(() => {
-    const audio = audioRef.current;
     const track = playlist.tracks[activeTrackIndex];
 
-    if (audio && track?.audioUrl) {
-      if (audio.paused) {
-        audio.play().catch((e) => console.warn('Audio play error:', e));
+    if (track?.audioUrl) {
+      const g = globalAudio.getCurrentTrack();
+      const owns =
+        !!g && String(g.id) === String(track.id) && g.audioUrl === track.audioUrl;
+      if (owns) {
+        globalAudio.togglePlay();
       } else {
-        audio.pause();
+        globalAudio.loadTrack(buildQueue(activeTrackIndex), true);
       }
     } else {
       // Fallback: visual-only disc spinning
       if (rendererInstanceRef.current) {
         rendererInstanceRef.current.togglePlay();
-        setIsAudioPlaying(rendererInstanceRef.current.isPlaying);
+        setVisualPlaying(rendererInstanceRef.current.isPlaying);
       }
     }
-  }, [playlist.tracks, activeTrackIndex]);
+  }, [playlist.tracks, activeTrackIndex, buildQueue]);
 
   const togglePlayRef = useRef(togglePlayAudio);
   togglePlayRef.current = togglePlayAudio;
 
-  const isAudioPlayingRef = useRef(isAudioPlaying);
-  isAudioPlayingRef.current = isAudioPlaying;
+  // Resume: when returning to a playlist whose song is still playing, jump the carousel to it
+  const resumePendingRef = useRef(true);
+  const resumeIndexRef = useRef<number | null>(null);
+  const autoplayNextRef = useRef(false);
 
-  const loadedAudioUrlRef = useRef<string | null>(null);
-
-  // Load new audio source ONLY when track/audioUrl actually changes (never resets on play/pause or lyrics expand!)
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    const nextUrl = currentTrack?.audioUrl || null;
-    if (nextUrl) {
-      if (loadedAudioUrlRef.current !== nextUrl) {
-        loadedAudioUrlRef.current = nextUrl;
-        audio.src = nextUrl;
-        audio.load();
-        if (isAudioPlayingRef.current) {
-          audio.play().catch((e) => console.warn('Audio auto-play blocked:', e));
-        }
-      }
-    } else {
-      loadedAudioUrlRef.current = null;
-      audio.removeAttribute('src');
-      setCurrentTime(0);
-      setDuration(currentTrack?.duration || 0);
+    if (!resumePendingRef.current) return;
+    const snap = globalAudio.getSnapshot();
+    const np = snap.nowPlaying;
+    if (!np || !snap.hasPlayed) {
+      resumePendingRef.current = false;
+      return;
     }
-  }, [activeTrackIndex, currentTrack?.audioUrl, currentTrack?.duration]);
+    if (playlist.tracks.length === 0) return; // tracks still loading
+    resumePendingRef.current = false;
+    const g = np.tracks[np.index];
+    const idx = g ? playlist.tracks.findIndex((t) => String(t.id) === String(g.id)) : -1;
+    if (idx >= 0) {
+      resumeIndexRef.current = idx;
+      setActiveTrackIndex(idx);
+      rendererInstanceRef.current?.jumpToTrack(idx);
+      onTrackChangeRef.current?.(idx);
+    }
+  }, [playlist.tracks]);
+
+  // Load a new source ONLY when the selected track changes and this playlist owns playback
+  useEffect(() => {
+    if (resumePendingRef.current) return;
+    if (resumeIndexRef.current !== null) {
+      if (activeTrackIndex !== resumeIndexRef.current) return;
+      resumeIndexRef.current = null;
+    }
+
+    const track = playlist.tracks[activeTrackIndex];
+    if (!track?.audioUrl) return;
+
+    const snap = globalAudio.getSnapshot();
+    const np = snap.nowPlaying;
+    const g = np ? np.tracks[np.index] : null;
+
+    if (g && String(g.id) === String(track.id) && g.audioUrl === track.audioUrl) {
+      if (np && (np.playlistId !== playlist.id || np.index !== activeTrackIndex || np.tracks !== playlist.tracks)) {
+        globalAudio.updateQueue(buildQueue(activeTrackIndex));
+      }
+      return;
+    }
+
+    // Another playlist's song is still loaded: leave it until the user presses play here
+    if (np && np.playlistId !== playlist.id && snap.hasPlayed) return;
+
+    const shouldPlay = snap.isPlaying || autoplayNextRef.current;
+    autoplayNextRef.current = false;
+    globalAudio.loadTrack(buildQueue(activeTrackIndex), shouldPlay);
+  }, [activeTrackIndex, playlist.id, playlist.tracks, buildQueue]);
+
+  // Full player drives "song ended" while mounted; mini player store takes over after leaving
+  useEffect(() => {
+    globalAudio.setEndedHandler(() => {
+      const r = rendererInstanceRef.current;
+      if (r?.isRepeat) {
+        globalAudio.seek(0);
+        globalAudio.play();
+      } else if (r) {
+        autoplayNextRef.current = true;
+        r.nextTrack();
+      } else {
+        globalAudio.next();
+      }
+    });
+    return () => {
+      globalAudio.setEndedHandler(null);
+      // Nothing was ever played: release the preloaded source so no mini player appears
+      if (!globalAudio.getSnapshot().hasPlayed) globalAudio.stop();
+    };
+  }, []);
+
+  // Keep disc spin in sync with real playback
+  useEffect(() => {
+    if (rendererInstanceRef.current) rendererInstanceRef.current.isPlaying = isAudioPlaying;
+  }, [isAudioPlaying]);
 
   const handleExpandLyrics = useCallback(() => {
     if (dockGlowTimerRef.current) {
@@ -231,9 +316,6 @@ export default function PlaylistPlayerCanvas({
       dockGlowTimerRef.current = null;
     }
     setJustDockedLyrics(false);
-    if (audioRef.current) {
-      setCurrentTime(audioRef.current.currentTime);
-    }
     setIsMiniLyricsHidden(true);
     setIsLyricsModalOpen(true);
   }, []);
@@ -250,11 +332,7 @@ export default function PlaylistPlayerCanvas({
 
   // Handle seeking from lyrics modal or scrubber
   const handleSeek = (time: number) => {
-    const audio = audioRef.current;
-    if (audio) {
-      audio.currentTime = time;
-      setCurrentTime(time);
-    }
+    if (ownsCurrentTrack) globalAudio.seek(time);
   };
 
   // Three.js & 2D Canvas setup
@@ -297,7 +375,9 @@ export default function PlaylistPlayerCanvas({
     rendererInstanceRef.current = playerRenderer;
     playerRenderer.likedTracks = new Set(likedTracksRef.current);
     playerRenderer.resize(width, height, dpr);
-    playerRenderer.setPlaylist(playlist, initialTrackIndexRef.current);
+    const startIndex = resumeIndexRef.current ?? initialTrackIndexRef.current;
+    playerRenderer.setPlaylist(playlist, startIndex);
+    playerRenderer.isPlaying = isAudioPlayingRef.current;
 
     playerRenderer.onPlaySound = (type) => {
       if (type === 'hover') sound.playHover();
@@ -384,7 +464,7 @@ export default function PlaylistPlayerCanvas({
     let startX = 0;
     let didDrag = false;
     let lastHoverHit: string | null = null;
-    let lastTrackIndex = initialTrackIndexRef.current;
+    let lastTrackIndex = startIndex;
 
     const onPointerDown = (e: PointerEvent) => {
       isPointerDown = true;
@@ -645,37 +725,6 @@ export default function PlaylistPlayerCanvas({
 
   return (
     <div ref={containerRef} className="fixed inset-0 w-full h-full select-none overflow-hidden bg-black">
-      {/* HTML5 Audio element */}
-      <audio
-        ref={audioRef}
-        onPlay={() => {
-          setIsAudioPlaying(true);
-          if (rendererInstanceRef.current) rendererInstanceRef.current.isPlaying = true;
-        }}
-        onPause={() => {
-          setIsAudioPlaying(false);
-          if (rendererInstanceRef.current) rendererInstanceRef.current.isPlaying = false;
-        }}
-        onTimeUpdate={() => {
-          if (audioRef.current) {
-            setCurrentTime(audioRef.current.currentTime);
-          }
-        }}
-        onLoadedMetadata={() => {
-          if (audioRef.current) {
-            setDuration(audioRef.current.duration || currentTrack?.duration || 0);
-          }
-        }}
-        onEnded={() => {
-          if (rendererInstanceRef.current?.isRepeat && audioRef.current) {
-            audioRef.current.currentTime = 0;
-            audioRef.current.play().catch(() => {});
-          } else if (rendererInstanceRef.current) {
-            rendererInstanceRef.current.nextTrack();
-          }
-        }}
-      />
-
       {/* WebGL Canvas */}
       <canvas ref={canvasRef} className="block w-full h-full" />
 

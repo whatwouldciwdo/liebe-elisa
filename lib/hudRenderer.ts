@@ -390,6 +390,8 @@ export class HudRenderer {
 
   public hitAreas: HudHitAreas;
   public hoveredElement: string | null = null;
+  /** Space reserved at the bottom for the global mini player (px). */
+  public bottomInset = 0;
 
   // Smooth hover zoom states
   public dailyScale = 1.0;
@@ -910,7 +912,7 @@ export class HudRenderer {
     // ==========================================================
     // 7. BOTTOM CONTROLS & FOOTER
     // ==========================================================
-    const footerY = height - (isMobile ? 24 : 32);
+    const footerY = height - (isMobile ? 24 : 32) - this.bottomInset;
     const bottomBtnY = footerY - (isMobile ? 46 : 56);
     const btnW = isMobile ? 220 : 260;
     const btnH = 34;

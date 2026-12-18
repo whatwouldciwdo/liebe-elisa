@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { CrtShader } from './CrtEffect';
 import { DailyRenderer } from '@/lib/dailyRenderer';
 import { sound } from '@/lib/audio';
+import { getMiniPlayerInset } from '@/lib/globalAudio';
 
 interface DailyCanvasProps {
   onSelectPlaylist?: (letter: string) => void;
@@ -275,6 +276,7 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
       const time = currentTime * 0.001;
 
       // Update 2D Canvas Scene
+      dailyRenderer.bottomInset += (getMiniPlayerInset() - dailyRenderer.bottomInset) * 0.12;
       dailyRenderer.render(width, height, time);
       dailyTexture.needsUpdate = true;
 

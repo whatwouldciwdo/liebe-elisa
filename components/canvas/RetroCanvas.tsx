@@ -7,6 +7,7 @@ import { CrtShader } from './CrtEffect';
 import { HudRenderer } from '@/lib/hudRenderer';
 import { createCdJewelCase, updateCdJewelCaseAnimation } from '@/lib/cdCase3D';
 import { sound } from '@/lib/audio';
+import { getMiniPlayerInset } from '@/lib/globalAudio';
 
 interface RetroCanvasProps {
   onOpenLetter: () => void;
@@ -381,6 +382,7 @@ export default function RetroCanvas({
       const time = currentTime * 0.001;
 
       // Update 2D Canvas Scene (Base HUD + Overlay)
+      hudRenderer.bottomInset += (getMiniPlayerInset() - hudRenderer.bottomInset) * 0.12;
       hudRenderer.render(width, height, time);
       hudTexture.needsUpdate = true;
 

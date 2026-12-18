@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import GlobalMiniPlayer from '@/components/player/GlobalMiniPlayer';
 
 export const metadata: Metadata = {
   title: 'Happy Birthday Elisa & Happy 1st Anniversary | #031',
@@ -87,6 +88,7 @@ export default function RootLayout({
       </head>
       <body className="w-full h-full h-[100dvh] overflow-hidden bg-black text-white">
         {children}
+        <GlobalMiniPlayer />
       </body>
     </html>
   );
