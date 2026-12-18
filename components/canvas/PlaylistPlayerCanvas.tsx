@@ -248,16 +248,6 @@ export default function PlaylistPlayerCanvas({
     }, 520);
   }, []);
 
-  const handleDockReveal = useCallback(() => {
-    setIsMiniLyricsHidden(false);
-    setJustDockedLyrics(true);
-    if (dockGlowTimerRef.current) window.clearTimeout(dockGlowTimerRef.current);
-    dockGlowTimerRef.current = window.setTimeout(() => {
-      setJustDockedLyrics(false);
-      dockGlowTimerRef.current = null;
-    }, 520);
-  }, []);
-
   // Handle seeking from lyrics modal or scrubber
   const handleSeek = (time: number) => {
     const audio = audioRef.current;
