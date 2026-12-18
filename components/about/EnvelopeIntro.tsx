@@ -259,6 +259,46 @@ export default function EnvelopeIntro({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, phase, onFinish]);
 
+  // Periodically spin ONE random visible flower on its own (calm, organic, never all at once)
+  useEffect(() => {
+    if (!isOpen || phase !== 'front') return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let lastId: string | null = null;
+
+    const scheduleNextSpin = (delayMs: number) => {
+      timer = setTimeout(() => {
+        const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
+        setFlowers((prev) => {
+          const candidates = prev.filter(
+            (fl) => (isDesktop || !fl.desktopOnly) && fl.id !== lastId
+          );
+          if (candidates.length === 0) return prev;
+          const pick = candidates[Math.floor(Math.random() * candidates.length)];
+          lastId = pick.id;
+          return prev.map((fl) =>
+            fl.id === pick.id
+              ? { ...fl, spinDeg: fl.spinDeg + 360 * fl.spinDir }
+              : fl
+          );
+        });
+        scheduleNextSpin(2400 + Math.random() * 2000);
+      }, delayMs);
+    };
+
+    scheduleNextSpin(1300 + Math.random() * 700);
+
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [isOpen, phase]);
+
   const triggerOpenSequence = useCallback(() => {
     if (phase !== 'front') return;
 
@@ -703,7 +743,7 @@ export default function EnvelopeIntro({
                   style={{
                     transform: `rotate(${fl.baseRot + fl.spinDeg}deg) scale(${isPopped ? 1.15 : 1})`,
                     transition:
-                      'transform 760ms cubic-bezier(0.22, 1.15, 0.36, 1)',
+                      'transform 960ms cubic-bezier(0.22, 1.12, 0.36, 1)',
                   }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
