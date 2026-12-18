@@ -12,6 +12,7 @@ import {
 import { sound } from '@/lib/audio';
 import SyncedLyricsModal from '@/components/modals/SyncedLyricsModal';
 import TrackInfoOverlay from '@/components/player/TrackInfoOverlay';
+import MiniLyricsOverlay from '@/components/player/MiniLyricsOverlay';
 import PlaylistOnboardingCard, { isOnboardingHiddenToday } from '@/components/player/PlaylistOnboardingCard';
 
 // Fine analog 35mm film grain shader for the playlist player backdrop
@@ -96,8 +97,12 @@ export default function PlaylistPlayerCanvas({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isLyricsModalOpen, setIsLyricsModalOpen] = useState(false);
+  const [isMiniLyricsHidden, setIsMiniLyricsHidden] = useState(false);
+  const [justDockedLyrics, setJustDockedLyrics] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const miniLyricsCardRef = useRef<HTMLDivElement>(null);
+  const dockGlowTimerRef = useRef<number | null>(null);
 
   const likedTracksRef = useRef(likedTracks);
   likedTracksRef.current = likedTracks;
@@ -192,25 +197,66 @@ export default function PlaylistPlayerCanvas({
   const togglePlayRef = useRef(togglePlayAudio);
   togglePlayRef.current = togglePlayAudio;
 
-  // Load new audio source when active track changes
+  const isAudioPlayingRef = useRef(isAudioPlaying);
+  isAudioPlayingRef.current = isAudioPlaying;
+
+  const loadedAudioUrlRef = useRef<string | null>(null);
+
+  // Load new audio source ONLY when track/audioUrl actually changes (never resets on play/pause or lyrics expand!)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
-    if (currentTrack?.audioUrl) {
-      if (audio.src !== currentTrack.audioUrl) {
-        audio.src = currentTrack.audioUrl;
+    const nextUrl = currentTrack?.audioUrl || null;
+    if (nextUrl) {
+      if (loadedAudioUrlRef.current !== nextUrl) {
+        loadedAudioUrlRef.current = nextUrl;
+        audio.src = nextUrl;
         audio.load();
-        if (isAudioPlaying) {
+        if (isAudioPlayingRef.current) {
           audio.play().catch((e) => console.warn('Audio auto-play blocked:', e));
         }
       }
     } else {
+      loadedAudioUrlRef.current = null;
       audio.removeAttribute('src');
       setCurrentTime(0);
       setDuration(currentTrack?.duration || 0);
     }
-  }, [activeTrackIndex, currentTrack?.audioUrl, isAudioPlaying, currentTrack?.duration]);
+  }, [activeTrackIndex, currentTrack?.audioUrl, currentTrack?.duration]);
+
+  const handleExpandLyrics = useCallback(() => {
+    if (dockGlowTimerRef.current) {
+      window.clearTimeout(dockGlowTimerRef.current);
+      dockGlowTimerRef.current = null;
+    }
+    setJustDockedLyrics(false);
+    if (audioRef.current) {
+      setCurrentTime(audioRef.current.currentTime);
+    }
+    setIsMiniLyricsHidden(true);
+    setIsLyricsModalOpen(true);
+  }, []);
+
+  const handleDockReveal = useCallback(() => {
+    setIsMiniLyricsHidden(false);
+    setJustDockedLyrics(true);
+    if (dockGlowTimerRef.current) window.clearTimeout(dockGlowTimerRef.current);
+    dockGlowTimerRef.current = window.setTimeout(() => {
+      setJustDockedLyrics(false);
+      dockGlowTimerRef.current = null;
+    }, 520);
+  }, []);
+
+  const handleDockReveal = useCallback(() => {
+    setIsMiniLyricsHidden(false);
+    setJustDockedLyrics(true);
+    if (dockGlowTimerRef.current) window.clearTimeout(dockGlowTimerRef.current);
+    dockGlowTimerRef.current = window.setTimeout(() => {
+      setJustDockedLyrics(false);
+      dockGlowTimerRef.current = null;
+    }, 520);
+  }, []);
 
   // Handle seeking from lyrics modal or scrubber
   const handleSeek = (time: number) => {
@@ -653,6 +699,22 @@ export default function PlaylistPlayerCanvas({
         />
       )}
 
+      {/* Live-Synced Inline Mini Lyrics (3 lines Web, 2 lines Mobile + Expand Button) */}
+      {overlayLayout && currentTrack && playlist.tracks.length > 0 && !showOnboarding && (
+        <MiniLyricsOverlay
+          lyricsText={currentTrack.lyrics}
+          currentTime={currentTime}
+          isPlaying={isAudioPlaying}
+          top={overlayLayout.miniLyricsTop}
+          maxHeight={overlayLayout.miniLyricsHeight}
+          isMobile={overlayLayout.isMobile}
+          isExpanded={isMiniLyricsHidden}
+          justDocked={justDockedLyrics}
+          cardRef={miniLyricsCardRef}
+          onExpand={handleExpandLyrics}
+        />
+      )}
+
       {/* 2-Step Neon Acid-Yellow Onboarding Sticker Card */}
       {overlayLayout && onboardingMetrics && playlist.tracks.length > 0 && (
         <PlaylistOnboardingCard
@@ -664,7 +726,7 @@ export default function PlaylistPlayerCanvas({
         />
       )}
 
-      {/* Karaoke Synced Lyrics Modal */}
+      {/* Karaoke Synced Lyrics Modal (FLIP-morphs from & back into MiniLyricsOverlay!) */}
       <SyncedLyricsModal
         isOpen={isLyricsModalOpen}
         onClose={() => setIsLyricsModalOpen(false)}
@@ -677,6 +739,8 @@ export default function PlaylistPlayerCanvas({
         isPlaying={isAudioPlaying}
         onSeek={handleSeek}
         onTogglePlay={togglePlayAudio}
+        anchorRef={miniLyricsCardRef}
+        onDockReveal={handleDockReveal}
       />
     </div>
   );

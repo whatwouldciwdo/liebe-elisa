@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useMemo, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { parseLRC, getActiveLyricIndex } from '@/lib/lyrics';
 import { sound } from '@/lib/audio';
+
+type MorphPhase = 'idle' | 'measuring' | 'expanded' | 'minimizing' | 'docked';
 
 interface SyncedLyricsModalProps {
   isOpen: boolean;
@@ -17,6 +19,8 @@ interface SyncedLyricsModalProps {
   isPlaying: boolean;
   onSeek: (seconds: number) => void;
   onTogglePlay: () => void;
+  anchorRef?: React.RefObject<HTMLDivElement | null>;
+  onDockReveal?: () => void;
 }
 
 const MONO_STACK =
@@ -60,6 +64,27 @@ function PixelForwardIcon() {
     <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor" aria-hidden="true">
       <polygon points="1,0 8,6 1,12" />
       <polygon points="8,0 15,6 8,12" />
+    </svg>
+  );
+}
+
+function MinimizeIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="6 10 2 10 2 14" />
+      <polyline points="10 6 14 6 14 2" />
+      <line x1="2" y1="10" x2="6.5" y2="5.5" />
+      <line x1="14" y1="6" x2="9.5" y2="10.5" />
     </svg>
   );
 }
@@ -150,10 +175,22 @@ export default function SyncedLyricsModal({
   isPlaying,
   onSeek,
   onTogglePlay,
+  anchorRef,
+  onDockReveal,
 }: SyncedLyricsModalProps) {
+  const modalCardRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const activeLineRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const hasCenteredOnOpenRef = useRef(false);
+  const onDockRevealRef = useRef(onDockReveal);
+  onDockRevealRef.current = onDockReveal;
+
+  const [shouldRender, setShouldRender] = useState(isOpen);
+  const [morphPhase, setMorphPhase] = useState<MorphPhase>(isOpen ? 'measuring' : 'idle');
+  const [dockTransform, setDockTransform] = useState<string>(
+    'translate3d(0px, 140px, 0px) scale(0.65, 0.16)'
+  );
 
   const { isSynced, lines } = useMemo(() => {
     return parseLRC(lyricsText || '');
@@ -164,24 +201,129 @@ export default function SyncedLyricsModal({
     return getActiveLyricIndex(lines, currentTime);
   }, [isSynced, lines, currentTime]);
 
-  // Move keyboard focus into the dialog when opened
+  const computeAnchorTransform = useCallback((): string => {
+    const anchorEl = anchorRef?.current;
+    const modalEl = modalCardRef.current;
+    if (!anchorEl || !modalEl) {
+      return 'translate3d(0px, 140px, 0px) scale(0.65, 0.16)';
+    }
+    const a = anchorEl.getBoundingClientRect();
+    const m = modalEl.getBoundingClientRect();
+    if (a.width <= 0 || a.height <= 0 || m.width <= 0 || m.height <= 0) {
+      return 'translate3d(0px, 140px, 0px) scale(0.65, 0.16)';
+    }
+    const dx = a.left + a.width / 2 - (m.left + m.width / 2);
+    const dy = a.top + a.height / 2 - (m.top + m.height / 2);
+    const sx = Math.max(0.18, Math.min(1, a.width / m.width));
+    const sy = Math.max(0.07, Math.min(1, a.height / m.height));
+    return `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+  }, [anchorRef]);
+
+  // Step 1: Kick off expand or minimize cleanly (never touches audio!)
   useEffect(() => {
     if (isOpen) {
-      closeButtonRef.current?.focus();
+      hasCenteredOnOpenRef.current = false;
+      setShouldRender(true);
+      setMorphPhase('measuring');
+      return;
     }
-  }, [isOpen]);
 
-  // Auto-scroll active synced line into comfortable center view
-  useEffect(() => {
-    if (!isOpen || activeIndex < 0 || !activeLineRef.current || !scrollRef.current) return;
+    if (!shouldRender) return;
+
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      onDockRevealRef.current?.();
+      setMorphPhase('idle');
+      setShouldRender(false);
+      return;
+    }
+
+    // Measure live unscaled rect -> fly & shrink directly into the Mini Lyrics card!
+    const targetTransform = computeAnchorTransform();
+    setDockTransform(targetTransform);
+    setMorphPhase('minimizing');
+
+    // Reveal live Mini Lyrics right as the shrinking booklet lands on top of it
+    const tReveal = window.setTimeout(() => {
+      onDockRevealRef.current?.();
+      setMorphPhase('docked');
+    }, 470);
+
+    const tDone = window.setTimeout(() => {
+      setShouldRender(false);
+      setMorphPhase('idle');
+    }, 670);
+
+    return () => {
+      window.clearTimeout(tReveal);
+      window.clearTimeout(tDone);
+    };
+  }, [isOpen, shouldRender, computeAnchorTransform]);
+
+  // Step 2: Synchronously place newly mounted card inside Mini Lyrics box before paint, then expand smoothly
+  useLayoutEffect(() => {
+    if (!shouldRender || morphPhase !== 'measuring') return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      setMorphPhase('expanded');
+      return;
+    }
+
+    const modalEl = modalCardRef.current;
+    if (!modalEl) {
+      setMorphPhase('expanded');
+      return;
+    }
+
+    const startTransform = computeAnchorTransform();
+    setDockTransform(startTransform);
+    modalEl.style.transition = 'none';
+    modalEl.style.transform = startTransform;
+    // Flush layout before browser paints Frame 1 inside the Mini Lyrics rectangle
+    void modalEl.offsetHeight;
+
+    const raf1 = requestAnimationFrame(() => {
+      setMorphPhase('expanded');
+    });
+
+    return () => {
+      cancelAnimationFrame(raf1);
+    };
+  }, [shouldRender, morphPhase, computeAnchorTransform]);
+
+  // Move keyboard focus into the dialog when opened
+  useEffect(() => {
+    if (isOpen && morphPhase === 'expanded') {
+      const t = window.setTimeout(() => {
+        closeButtonRef.current?.focus();
+      }, 60);
+      return () => window.clearTimeout(t);
+    }
+  }, [isOpen, morphPhase]);
+
+  // Auto-scroll active synced line immediately on expand, then smoothly as song plays
+  useEffect(() => {
+    if (!shouldRender || !isOpen || activeIndex < 0 || !activeLineRef.current || !scrollRef.current) {
+      return;
+    }
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isFirstSync = !hasCenteredOnOpenRef.current;
+    hasCenteredOnOpenRef.current = true;
+
     activeLineRef.current.scrollIntoView({
-      behavior: prefersReduced ? 'auto' : 'smooth',
+      behavior: prefersReduced || isFirstSync ? 'auto' : 'smooth',
       block: 'center',
     });
-  }, [activeIndex, isOpen]);
+  }, [activeIndex, isOpen, shouldRender]);
 
   // Keyboard navigation while dialog is open (captures before player canvas)
   useEffect(() => {
@@ -220,7 +362,7 @@ export default function SyncedLyricsModal({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen, onClose, onTogglePlay, onSeek, currentTime, duration]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const clampedTime = safeDuration > 0 ? Math.min(safeDuration, Math.max(0, currentTime)) : 0;
@@ -320,9 +462,23 @@ export default function SyncedLyricsModal({
     </div>
   );
 
+  const isBackdropVisible = morphPhase === 'expanded';
+  const isContentVisible = morphPhase === 'expanded';
+  const isDockedFade = morphPhase === 'docked';
+  const cardTransform =
+    morphPhase === 'expanded'
+      ? 'translate3d(0px, 0px, 0px) scale(1, 1)'
+      : morphPhase === 'minimizing' || morphPhase === 'docked'
+        ? dockTransform
+        : 'none';
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 md:p-6 select-none"
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6 select-none transition-all duration-500 ease-out motion-reduce:transition-none ${
+        isBackdropVisible
+          ? 'bg-black/80 backdrop-blur-sm pointer-events-auto'
+          : 'bg-black/0 backdrop-blur-none pointer-events-none'
+      }`}
       onClick={() => {
         sound.playClick();
         onClose();
@@ -332,11 +488,30 @@ export default function SyncedLyricsModal({
       aria-modal="true"
       aria-labelledby="lyrics-modal-title"
     >
-      {/* CD Liner-Note Booklet Container */}
+      {/* CD Liner-Note Booklet Container (FLIP-morphs directly from & back into Mini Lyrics!) */}
       <div
+        ref={modalCardRef}
         onClick={(e) => e.stopPropagation()}
-        className="relative flex h-[92dvh] sm:h-[86dvh] sm:max-h-[700px] w-full max-w-[840px] flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border-t sm:border border-[#FF7FEC] bg-[#0a090c] text-white shadow-[0_24px_70px_rgba(0,0,0,0.9)]"
+        className="relative flex h-[92dvh] sm:h-[86dvh] sm:max-h-[700px] w-full max-w-[840px] flex-col overflow-hidden rounded-t-2xl sm:rounded-2xl border border-[#FF7FEC] bg-[#0a090c] text-white shadow-[0_24px_70px_rgba(0,0,0,0.9)] will-change-transform motion-reduce:transition-none"
+        style={{
+          transformOrigin: 'center center',
+          transform: cardTransform,
+          opacity: isDockedFade ? 0 : 1,
+          transition:
+            morphPhase === 'measuring'
+              ? 'none'
+              : morphPhase === 'expanded'
+                ? 'transform 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease-out'
+                : 'transform 580ms cubic-bezier(0.28, 0.04, 0.16, 1), opacity 190ms ease-out',
+        }}
       >
+        <div
+          className={`flex min-h-0 flex-1 flex-col transition-opacity motion-reduce:transition-none ${
+            isContentVisible
+              ? 'opacity-100 duration-300 delay-200'
+              : 'opacity-0 duration-180 delay-0'
+          }`}
+        >
         <span id="lyrics-modal-title" className="sr-only">
           {trackTitle ? `${trackTitle} lyrics booklet` : 'Lyrics booklet'}
         </span>
@@ -349,11 +524,6 @@ export default function SyncedLyricsModal({
             <span className="text-[#FF7FEC]">#031</span>
             <span className="text-[#a69ba4]" aria-hidden="true">/</span>
             <span className="text-white">LYRICS BOOKLET</span>
-            {lines.length > 0 && isSynced && (
-              <span className="ml-1 inline-flex items-center rounded-full bg-[#d7fa02] px-2 py-0.5 text-[10px] font-bold tracking-[0.08em] text-black">
-                SYNCED
-              </span>
-            )}
           </div>
 
           <button
@@ -363,11 +533,12 @@ export default function SyncedLyricsModal({
               sound.playClick();
               onClose();
             }}
-            aria-label="Close lyrics booklet"
-            className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#FF7FEC]/60 px-3.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+            aria-label="Minimize lyrics booklet"
+            title="Minimize lyrics"
+            className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#FF7FEC]/60 px-3.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
           >
-            <span aria-hidden="true">✕</span>
-            <span>CLOSE</span>
+            <MinimizeIcon />
+            <span>MINIMIZE</span>
           </button>
         </div>
 
@@ -611,6 +782,7 @@ export default function SyncedLyricsModal({
           style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom))' }}
         >
           {renderTransportControls(true)}
+        </div>
         </div>
       </div>
     </div>

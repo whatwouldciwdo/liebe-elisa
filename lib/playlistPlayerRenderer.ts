@@ -76,6 +76,8 @@ export interface PlayerLayout {
   boxW: number;
   boxH: number;
   controlsY: number;
+  miniLyricsTop: number;
+  miniLyricsHeight: number;
   bottomBoxH: number;
   bottomRowY: number;
 }
@@ -92,46 +94,56 @@ export function computePlayerLayout(width: number, height: number): PlayerLayout
   const logoY = isMobile ? 14 : 18;
   const logoW = isMobile ? 84 : 104;
   const logoH = isMobile ? 29 : 36;
-  const backY = logoY + logoH + (isMobile ? 22 : 26);
+  const backY = logoY + logoH + (isMobile ? 20 : 24);
 
   const bottomBoxH = isMobile ? 46 : 44;
   const bottomRowY = height - bottomBoxH;
   const boxW = isMobile ? 64 : 72;
   const boxH = isMobile ? 48 : 54; // Exact 4:3 aspect ratio matching control button PNGs
 
-  const topSafe = backY + (isMobile ? 22 : 24);
-  const bottomSafe = bottomRowY - (isMobile ? 22 : 28);
-  const availH = Math.max(260, bottomSafe - topSafe);
+  // Reserve clean dedicated band below controls for Mini Lyrics (3 lines desktop, 2 lines mobile)
+  const topSafe = backY + (isMobile ? 12 : 12);
+  const lyricsBottomPad = isMobile ? 14 : 16;
+  const controlsToLyrics = isMobile ? (isVeryShort ? 10 : 16) : (isVeryShort ? 12 : 20);
+  const miniLyricsMinH = isMobile ? (isVeryShort ? 52 : 66) : (isVeryShort ? 72 : 96);
+
+  const bottomSafeForStack = bottomRowY - lyricsBottomPad - controlsToLyrics - miniLyricsMinH;
+  const availH = Math.max(220, bottomSafeForStack - topSafe);
 
   let cdRadius = isMobile
-    ? Math.min(Math.round(width * 0.255), 92)
-    : Math.min(Math.round(width * 0.088), Math.round(height * 0.142), 116);
+    ? Math.min(Math.round(width * 0.25), 90)
+    : Math.min(Math.round(width * 0.084), Math.round(height * 0.132), 110);
 
   const showStreamIcons = height >= 470;
   const infoBlockH = isMobile
-    ? showStreamIcons ? 76 : 42
-    : showStreamIcons ? 86 : 49;
+    ? showStreamIcons ? 74 : 42
+    : showStreamIcons ? 84 : 49;
 
   const streamToCd = isMobile
-    ? (isVeryShort ? 20 : 32)
-    : Math.round(Math.min(64, Math.max(36, height * 0.062)));
+    ? (isVeryShort ? 14 : 24)
+    : Math.round(Math.min(44, Math.max(22, height * 0.044)));
   const cdToControls = isMobile
-    ? (isVeryShort ? 22 : 34)
-    : Math.round(Math.min(54, Math.max(36, height * 0.052)));
+    ? (isVeryShort ? 16 : 24)
+    : Math.round(Math.min(38, Math.max(20, height * 0.036)));
 
-  const maxRadiusH = Math.floor((availH - infoBlockH - streamToCd - cdToControls - boxH - 8) / 2);
+  const maxRadiusH = Math.floor((availH - infoBlockH - streamToCd - cdToControls - boxH - 6) / 2);
   if (maxRadiusH > 0 && maxRadiusH < cdRadius) {
-    cdRadius = Math.max(isMobile ? 44 : 62, maxRadiusH);
+    cdRadius = Math.max(isMobile ? 42 : 56, maxRadiusH);
   }
 
   const cdDiameter = cdRadius * 2;
   const cdGap = isMobile ? 22 : 30;
   const cdSpacing = cdDiameter + cdGap;
 
+  // Lift the entire title -> CD -> controls stack cleanly upward to give Mini Lyrics generous room
   const totalStackH = infoBlockH + streamToCd + cdDiameter + cdToControls + boxH;
-  const stackTop = Math.max(topSafe, Math.round(topSafe + (availH - totalStackH) * 0.44));
+  const stackTop = Math.max(topSafe, Math.round(topSafe + (availH - totalStackH) * 0.28));
   const cdCenterY = Math.round(stackTop + infoBlockH + streamToCd + cdRadius);
-  const controlsY = Math.round(Math.min(cdCenterY + cdRadius + cdToControls, bottomSafe - boxH));
+  const controlsY = Math.round(
+    Math.min(cdCenterY + cdRadius + cdToControls, bottomSafeForStack - boxH)
+  );
+  const miniLyricsTop = controlsY + boxH + controlsToLyrics;
+  const miniLyricsHeight = Math.max(48, bottomRowY - lyricsBottomPad - miniLyricsTop);
 
   return {
     isMobile,
@@ -152,6 +164,8 @@ export function computePlayerLayout(width: number, height: number): PlayerLayout
     boxW,
     boxH,
     controlsY,
+    miniLyricsTop,
+    miniLyricsHeight,
     bottomBoxH,
     bottomRowY,
   };
@@ -634,51 +648,9 @@ export class PlaylistPlayerRenderer {
     }
     hudCtx.restore();
 
-    // Top Right: Minimalist LYRICS trigger
+    // Top-right lyrics pill removed (replaced by inline MiniLyricsOverlay below controls)
     this.hitAreas.aboutBtn = { x: 0, y: 0, w: 0, h: 0 };
-    if (currentTrack && tracks.length > 0) {
-      const hasLyrics = Boolean(currentTrack.lyrics && currentTrack.lyrics.trim().length > 0);
-      const lrcText = hasLyrics ? '♪ LYRICS •' : '♪ LYRICS';
-      hudCtx.save();
-      hudCtx.font = `600 ${isMobile ? 11 : 12.5}px ${CRISP_MONO_FONT}`;
-      hudCtx.letterSpacing = '1.4px';
-      const lrcTextW = hudCtx.measureText(lrcText).width;
-      const lrcPadX = isMobile ? 10 : 14;
-      const lrcBoxW = Math.round(lrcTextW + lrcPadX * 2);
-      const lrcBoxH = isMobile ? 28 : 32;
-      const lrcBoxX = Math.round(width - margin - lrcBoxW);
-      const lrcBoxY = Math.round(logoY + (logoH - lrcBoxH) / 2);
-
-      this.hitAreas.lyricsBox = {
-        x: lrcBoxX,
-        y: lrcBoxY,
-        w: lrcBoxW,
-        h: lrcBoxH,
-      };
-
-      const isLrcHover = this.hoveredElement === 'lyricsBox';
-      const accent = hasLyrics ? '#d7fa02' : '#FF7FEC';
-      const lrcRadius = 8;
-      hudCtx.fillStyle = isLrcHover ? accent : 'rgba(0, 0, 0, 0.72)';
-      hudCtx.strokeStyle = isLrcHover ? accent : (hasLyrics ? 'rgba(215, 250, 2, 0.75)' : 'rgba(255, 127, 236, 0.6)');
-      hudCtx.lineWidth = 1;
-      hudCtx.beginPath();
-      if (typeof hudCtx.roundRect === 'function') {
-        hudCtx.roundRect(lrcBoxX + 0.5, lrcBoxY + 0.5, lrcBoxW - 1, lrcBoxH - 1, lrcRadius);
-      } else {
-        hudCtx.rect(lrcBoxX + 0.5, lrcBoxY + 0.5, lrcBoxW - 1, lrcBoxH - 1);
-      }
-      hudCtx.fill();
-      hudCtx.stroke();
-
-      hudCtx.fillStyle = isLrcHover ? '#000000' : (hasLyrics ? '#d7fa02' : '#FF7FEC');
-      hudCtx.textAlign = 'center';
-      hudCtx.textBaseline = 'middle';
-      hudCtx.fillText(lrcText, Math.round(lrcBoxX + lrcBoxW / 2), Math.round(lrcBoxY + lrcBoxH / 2));
-      hudCtx.restore();
-    } else {
-      this.hitAreas.lyricsBox = { x: 0, y: 0, w: 0, h: 0 };
-    }
+    this.hitAreas.lyricsBox = { x: 0, y: 0, w: 0, h: 0 };
 
     // Second row left: ← BACK (returns to /daily selector)
     const backText = '← BACK';
