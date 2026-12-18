@@ -127,6 +127,40 @@ export async function fetchSongs(playlistKey?: string): Promise<{ data: DbSong[]
 }
 
 /**
+ * Update an existing song record in PostgreSQL via PUT /api/songs/[id]
+ */
+export async function updateSong(
+  id: string,
+  song: Omit<DbSong, 'id' | 'created_at'>
+): Promise<{ data?: DbSong; error?: string }> {
+  try {
+    const response = await fetch(`/api/songs/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: song.title,
+        artist: song.artist,
+        album: song.album || '',
+        year: song.year || '',
+        duration: song.duration || 0,
+        playlist_key: song.playlist_key || '123',
+        audio_url: song.audio_url,
+        artwork_url: song.artwork_url || '',
+        lyrics: song.lyrics || '',
+        links: song.links || {},
+      }),
+    });
+    const result = await response.json().catch(() => ({ error: 'Failed to update song.' }));
+    if (!response.ok) {
+      return { error: result.error || 'Failed to update song.' };
+    }
+    return { data: result.data as DbSong };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Network error updating song.' };
+  }
+}
+
+/**
  * Delete a song record from PostgreSQL via /api/songs/[id]
  */
 export async function deleteSong(
