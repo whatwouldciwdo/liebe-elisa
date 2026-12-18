@@ -170,7 +170,7 @@ export default function MiniLyricsOverlay({
           onClick={handleOpen}
           aria-label="Perbesar lyrics"
           title="Perbesar lyrics"
-          className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-lg border border-[#FF7FEC]/45 bg-black/75 text-[#FF7FEC] transition-all duration-150 hover:border-[#d7fa02] hover:bg-[#d7fa02] hover:text-black active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+          className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-lg border border-[#FF7FEC]/45 bg-black/75 text-[#FF7FEC] transition-all duration-150 hover:border-[#FF7FEC] hover:bg-[#FF7FEC] hover:text-black active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC]"
         >
           <ExpandIcon />
         </button>
@@ -186,8 +186,8 @@ export default function MiniLyricsOverlay({
                   className={`w-full truncate transition-all duration-300 ease-out ${
                     isCurrent
                       ? isMobile
-                        ? 'text-[19px] leading-[1.28] text-white'
-                        : 'text-[21px] leading-[1.28] text-white'
+                        ? 'text-[19px] leading-[1.28] text-[#FF7FEC]'
+                        : 'text-[21px] leading-[1.28] text-[#FF7FEC]'
                       : isMobile
                         ? 'text-[14.5px] leading-[1.28] text-white/50'
                         : 'text-[15.5px] leading-[1.28] text-white/48'

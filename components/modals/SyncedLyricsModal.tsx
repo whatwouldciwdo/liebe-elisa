@@ -418,7 +418,7 @@ export default function SyncedLyricsModal({
           disabled={safeDuration <= 0}
           aria-label="Rewind 5 seconds"
           title="Rewind 5s"
-          className="flex h-11 min-w-[54px] items-center justify-center gap-1 rounded-xl border border-[#FF7FEC] bg-black px-3 text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+          className="flex h-11 min-w-[54px] items-center justify-center gap-1 rounded-xl border border-[#FF7FEC] bg-black px-3 text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC]"
           style={{ fontFamily: MONO_STACK }}
         >
           <PixelRewindIcon />
@@ -432,11 +432,7 @@ export default function SyncedLyricsModal({
             onTogglePlay();
           }}
           aria-label={isPlaying ? 'Pause track' : 'Play track'}
-          className={`flex h-11 flex-1 max-w-[148px] items-center justify-center gap-2 rounded-full border px-4 text-xs font-semibold uppercase tracking-[0.12em] transition-colors duration-150 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02] ${
-            isPlaying
-              ? 'border-[#d7fa02] bg-[#d7fa02] text-black hover:bg-white hover:border-white'
-              : 'border-[#FF7FEC] bg-[#FF7FEC] text-black hover:bg-white hover:border-white'
-          }`}
+          className="flex h-11 flex-1 max-w-[148px] items-center justify-center gap-2 rounded-full border border-[#FF7FEC] bg-[#FF7FEC] px-4 text-xs font-semibold uppercase tracking-[0.12em] text-black transition-colors duration-150 hover:bg-white hover:border-white active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC]"
           style={{ fontFamily: MONO_STACK }}
         >
           {isPlaying ? <PixelPauseIcon /> : <PixelPlayIcon />}
@@ -452,7 +448,7 @@ export default function SyncedLyricsModal({
           disabled={safeDuration <= 0}
           aria-label="Forward 5 seconds"
           title="Forward 5s"
-          className="flex h-11 min-w-[54px] items-center justify-center gap-1 rounded-xl border border-[#FF7FEC] bg-black px-3 text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+          className="flex h-11 min-w-[54px] items-center justify-center gap-1 rounded-xl border border-[#FF7FEC] bg-black px-3 text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC]"
           style={{ fontFamily: MONO_STACK }}
         >
           <span className="text-[11px] font-semibold">5s</span>
@@ -535,7 +531,7 @@ export default function SyncedLyricsModal({
             }}
             aria-label="Minimize lyrics booklet"
             title="Minimize lyrics"
-            className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#FF7FEC]/60 px-3.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+            className="flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#FF7FEC]/60 px-3.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC]"
           >
             <MinimizeIcon />
             <span>MINIMIZE</span>
@@ -692,7 +688,7 @@ export default function SyncedLyricsModal({
                         sound.playClick();
                         onClose();
                       }}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#FF7FEC] bg-[#FF7FEC] px-4 text-xs font-semibold uppercase tracking-[0.1em] text-black transition-colors duration-150 hover:bg-white hover:border-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#FF7FEC] bg-[#FF7FEC] px-4 text-xs font-semibold uppercase tracking-[0.1em] text-black transition-colors duration-150 hover:bg-white hover:border-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC]"
                       style={{ fontFamily: MONO_STACK }}
                     >
                       Add Lyrics in Dashboard
@@ -703,7 +699,7 @@ export default function SyncedLyricsModal({
                         sound.playClick();
                         onClose();
                       }}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#FF7FEC]/70 bg-black px-4 text-xs font-semibold uppercase tracking-[0.1em] text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02]"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#FF7FEC]/70 bg-black px-4 text-xs font-semibold uppercase tracking-[0.1em] text-[#FF7FEC] transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC]"
                       style={{ fontFamily: MONO_STACK }}
                     >
                       Back to Player
@@ -727,16 +723,16 @@ export default function SyncedLyricsModal({
                           }
                         }}
                         aria-current={isActive ? 'true' : undefined}
-                        className={`group flex w-full items-baseline gap-3.5 rounded-lg border-l-2 py-2 pl-3.5 pr-2.5 text-left transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d7fa02] ${
+                        className={`group flex w-full items-baseline gap-3.5 rounded-lg border-l-2 py-2 pl-3.5 pr-2.5 text-left transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC] ${
                           isActive
-                            ? 'border-[#d7fa02] bg-[#d7fa02]/[0.07]'
+                            ? 'border-[#FF7FEC] bg-[#FF7FEC]/[0.1]'
                             : 'border-transparent hover:border-[#FF7FEC]/70 hover:bg-white/[0.03]'
                         }`}
                       >
                         <span
                           className={`w-10 shrink-0 text-[11px] tabular-nums transition-colors ${
                             isActive
-                              ? 'font-semibold text-[#d7fa02]'
+                              ? 'font-semibold text-[#FF7FEC]'
                               : 'text-[#a69ba4] group-hover:text-[#FF7FEC]'
                           }`}
                           style={{ fontFamily: MONO_STACK }}
@@ -746,7 +742,7 @@ export default function SyncedLyricsModal({
                         <span
                           className={`block break-words transition-colors ${
                             isActive
-                              ? 'italic text-[#d7fa02] text-[clamp(1.55rem,2.6vw,2rem)] leading-[1.18]'
+                              ? 'italic text-[#FF7FEC] text-[clamp(1.55rem,2.6vw,2rem)] leading-[1.18]'
                               : isPast
                               ? 'text-[#9e8f9c] text-[clamp(1.22rem,2.1vw,1.5rem)] leading-[1.28] group-hover:text-white'
                               : 'text-[#d9cfd8] text-[clamp(1.22rem,2.1vw,1.5rem)] leading-[1.28] group-hover:text-white'

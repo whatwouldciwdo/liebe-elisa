@@ -697,9 +697,9 @@ export class PlaylistPlayerRenderer {
 
         const dist = Math.abs(relPos);
         const isCenterDisc = dist < 0.45;
-        // Smooth morph: 0 = full vivid cover art (center), 1 = silver holographic CD (side!)
-        const silverMix = Math.min(1, Math.max(0, (dist - 0.12) / 0.58));
-        const alpha = Math.max(0.55, 1.0 - dist * 0.14);
+        // Subtle depth dimming on side CDs while keeping every track's real cover artwork visible
+        const sideFactor = Math.min(1, Math.max(0, (dist - 0.12) / 0.7));
+        const alpha = Math.max(0.62, 1.0 - dist * 0.14);
 
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -710,52 +710,49 @@ export class PlaylistPlayerRenderer {
         ctx.arc(0, 0, cdRadius, 0, Math.PI * 2);
         ctx.clip();
 
-        // --- 2. SILVER HOLOGRAPHIC CD BASE (Visible on side discs + smooth transition!) ---
-        if (silverMix > 0.02) {
+        // --- 2. ALBUM ARTWORK ON EVERY VISIBLE DISC (Active vivid, side discs subtly dimmed) ---
+        ctx.save();
+        if (isCenterDisc && this.isPlaying) {
+          ctx.rotate(this.discSpinAngle);
+        }
+
+        const artwork = this.artworkCache.get(track.artworkUrl || '');
+        if (artwork && artwork.complete && artwork.naturalWidth > 0) {
+          ctx.drawImage(artwork, -cdRadius, -cdRadius, cdDiameter, cdDiameter);
+        } else {
+          // Sleek silver-tinted printed disc fallback when track has no cover or is still loading
           drawSilverHolographicCd(ctx, cdRadius, idx * 0.85 + relPos * 0.35);
-        }
-
-        // --- 3. ALBUM ARTWORK ON ACTIVE DISC (Smoothly fades in as disc enters center!) ---
-        if (silverMix < 0.98) {
-          ctx.save();
-          ctx.globalAlpha = alpha * (1 - silverMix);
-          if (isCenterDisc && this.isPlaying) {
-            ctx.rotate(this.discSpinAngle);
-          }
-
-          const artwork = this.artworkCache.get(track.artworkUrl || '');
-          if (artwork && artwork.complete && artwork.naturalWidth > 0) {
-            ctx.drawImage(artwork, -cdRadius, -cdRadius, cdDiameter, cdDiameter);
-          } else {
-            // Sleek silver-tinted printed disc fallback when cover hasn't loaded
-            drawSilverHolographicCd(ctx, cdRadius, 0.4);
-            ctx.fillStyle = 'rgba(18, 12, 24, 0.55)';
-            ctx.fillRect(-cdRadius, -cdRadius, cdDiameter, cdDiameter);
-            ctx.fillStyle = '#FF7FEC';
-            ctx.font = `bold ${isMobile ? 11 : 13}px "Merchant Copy", monospace`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(track.name.slice(0, 18), 0, -cdRadius * 0.48);
-          }
-
-          // Subtle glossy CD surface reflection on cover art
-          const sheen = ctx.createLinearGradient(-cdRadius, -cdRadius, cdRadius, cdRadius);
-          sheen.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
-          sheen.addColorStop(0.35, 'rgba(255, 255, 255, 0.0)');
-          sheen.addColorStop(0.65, 'rgba(255, 127, 236, 0.05)');
-          sheen.addColorStop(1, 'rgba(255, 255, 255, 0.14)');
-          ctx.fillStyle = sheen;
+          ctx.fillStyle = 'rgba(18, 12, 24, 0.55)';
           ctx.fillRect(-cdRadius, -cdRadius, cdDiameter, cdDiameter);
-          ctx.restore();
+          ctx.fillStyle = '#FF7FEC';
+          ctx.font = `bold ${isMobile ? 11 : 13}px "Merchant Copy", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(track.name.slice(0, 18), 0, -cdRadius * 0.48);
         }
 
-        // --- 4. REALISTIC TRANSLUCENT GLASS CD CENTER HUB & SPINDLE HOLE ---
-        // Frosted clear acrylic outer hub ring (matches Image 1!)
+        // Subtle glossy CD surface reflection on cover art
+        const sheen = ctx.createLinearGradient(-cdRadius, -cdRadius, cdRadius, cdRadius);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+        sheen.addColorStop(0.35, 'rgba(255, 255, 255, 0.0)');
+        sheen.addColorStop(0.65, 'rgba(255, 127, 236, 0.05)');
+        sheen.addColorStop(1, 'rgba(255, 255, 255, 0.14)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(-cdRadius, -cdRadius, cdDiameter, cdDiameter);
+        ctx.restore();
+
+        // Gentle depth veil on non-active side discs so center disc remains focal hero
+        if (sideFactor > 0.02) {
+          ctx.fillStyle = `rgba(6, 5, 10, ${(sideFactor * 0.32).toFixed(3)})`;
+          ctx.fillRect(-cdRadius, -cdRadius, cdDiameter, cdDiameter);
+        }
+
+        // --- 3. REALISTIC TRANSLUCENT GLASS CD CENTER HUB & SPINDLE HOLE ---
         ctx.beginPath();
         ctx.arc(0, 0, cdRadius * 0.28, 0, Math.PI * 2);
-        ctx.fillStyle = silverMix > 0.5 ? 'rgba(65, 65, 72, 0.55)' : 'rgba(180, 180, 190, 0.24)';
+        ctx.fillStyle = 'rgba(180, 180, 190, 0.24)';
         ctx.fill();
-        ctx.strokeStyle = silverMix > 0.5 ? 'rgba(150, 150, 160, 0.35)' : 'rgba(255, 255, 255, 0.52)';
+        ctx.strokeStyle = isCenterDisc ? 'rgba(255, 255, 255, 0.52)' : 'rgba(255, 255, 255, 0.32)';
         ctx.lineWidth = 1.2;
         ctx.stroke();
 

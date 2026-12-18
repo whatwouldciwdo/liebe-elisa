@@ -189,7 +189,7 @@ body:has(.about-page) {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: #d7fa02;
+  background: #FF7FEC;
   border: 1.5px solid #000000;
   cursor: pointer;
 }
@@ -198,13 +198,13 @@ body:has(.about-page) {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: #d7fa02;
+  background: #FF7FEC;
   border: 1.5px solid #000000;
   cursor: pointer;
 }
 
 .lyrics-range:focus-visible {
-  outline: 2px solid #d7fa02;
+  outline: 2px solid #FF7FEC;
   outline-offset: 4px;
 }
 
