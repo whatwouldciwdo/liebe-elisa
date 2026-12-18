@@ -31,7 +31,7 @@ interface Body {
   angle: number;
   omega: number;
   size: number;
-  radius: number; // collision radius (0.84 * size/2 so petals overlap softly like Ausify bodyScale 0.86)
+  radius: number; // collision radius (0.84 * size/2 so petals overlap softly)
   mass: number;
 }
 
@@ -115,7 +115,7 @@ export default function FlowerPhysicsPile() {
 
     initBodies();
 
-    // Ausify-style impulse burst ("applySomeForce") on scroll-in or click
+    // Playful impulse burst ("applySomeForce") on scroll-in or click
     const applyBurst = (targetBody?: Body, strong = false) => {
       const targets = targetBody ? [targetBody] : bodiesRef.current;
       targets.forEach((b) => {
@@ -227,7 +227,7 @@ export default function FlowerPhysicsPile() {
       }
 
       if (!didMove) {
-        // Crisp tap/click -> playful Ausify pop-up burst!
+        // Crisp tap/click -> playful pop-up burst!
         sound.playClick();
         applyBurst(released, true);
       } else {
@@ -267,7 +267,7 @@ export default function FlowerPhysicsPile() {
     });
     resizeObserver.observe(stage);
 
-    // Scroll-into-view trigger (mirrors Ausify StickerPile onInView -> applySomeForce!)
+    // Scroll-into-view trigger (applies gentle pop-up force when scrolled into view)
     let isInView = false;
     let hasDroppedOnce = false;
     const io = new IntersectionObserver(
@@ -494,7 +494,7 @@ export default function FlowerPhysicsPile() {
       aria-label="Interactive bouquet of flowers"
       className="relative z-40 w-full overflow-hidden bg-black px-4 pt-6 pb-24 sm:px-10 sm:pb-32 md:px-16 md:pb-44"
     >
-      {/* Subtle interactive hint matching Ausify's minimal tone */}
+      {/* Subtle interactive hint */}
       <div className="pointer-events-none flex justify-center pb-2">
         <span
           className="text-[10.5px] uppercase tracking-[0.22em] text-white/40"
@@ -504,7 +504,7 @@ export default function FlowerPhysicsPile() {
         </span>
       </div>
 
-      {/* Centered Physics Stage Container with Ausify-style breathing room above bottom edge */}
+      {/* Centered Physics Stage Container with generous breathing room above bottom edge */}
       <div
         ref={stageRef}
         className="relative mx-auto h-[24rem] w-full max-w-[1240px] select-none touch-pan-y sm:h-[30rem] md:h-[35rem]"

@@ -93,7 +93,7 @@ const MONO_FONT =
 const SERIF_FONT = "'Instrument Serif', Georgia, serif";
 
 /**
- * Scroll-reveal wrapper matching Ausify's `<L zoom slide once>` subtle entrance.
+ * Scroll-reveal wrapper for smooth fade/slide entrance animations.
  */
 function ScrollReveal({
   children,
@@ -277,7 +277,7 @@ function drawCampaign2026Texture(
 }
 
 /**
- * 2025 "Ausify your Algo." circular neon-yellow sticker badge
+ * 2025 circular neon-yellow chapter sticker badge
  */
 function Campaign2025Badge({
   year,
@@ -513,7 +513,7 @@ function FutureCampaignRing({ year }: { year: string }) {
 }
 
 /**
- * Geometric white Music Australia emblem matching the WHO'S BEHIND IT? section
+ * Geometric white emblem matching the WHO'S BEHIND IT? section
  */
 function MusicAustraliaEmblem({ line1, line2 }: { line1: string; line2: string }) {
   return (
@@ -620,7 +620,7 @@ export default function AboutPageClient() {
         }}
       />
 
-      {/* Signature Ausify Top & Bottom Scroll Edge Fade Masks */}
+      {/* Top & Bottom Scroll Edge Fade Masks */}
       <div
         className="pointer-events-none fixed inset-x-0 top-0 z-30 h-28"
         style={{
@@ -636,7 +636,7 @@ export default function AboutPageClient() {
         }}
       />
 
-      {/* Fixed Top Navigation Header (1:1 Ausify About Header) */}
+      {/* Fixed Top Navigation Header */}
       <header
         className="fixed inset-x-0 top-0 z-40 flex h-[70px] items-center justify-between px-4 sm:px-6 md:px-8"
         style={{ fontFamily: MONO_FONT }}
@@ -1026,7 +1026,7 @@ export default function AboutPageClient() {
         </section>
 
         {/* --------------------------------------------------------------- */}
-        {/* SECTION 3: WHO'S BEHIND IT? + MUSIC AUSTRALIA EMBLEM            */}
+        {/* SECTION 3: WHO'S BEHIND IT? + CREATOR EMBLEM                    */}
         {/* --------------------------------------------------------------- */}
         <section className="mx-auto w-full max-w-[1380px] px-6 py-20 sm:px-10 md:py-32">
           <ScrollReveal>

@@ -39,11 +39,11 @@ export const PLAYLIST_KEYS = [
 ];
 
 const ARTIST_MAP: Record<string, { artist: string; track: string; genre: string }> = {
-  '123': { artist: '1927 / e4444e', track: "That's When I Think Of You", genre: 'Aussie Heritage / Indie' },
+  '123': { artist: '1927 / e4444e', track: "That's When I Think Of You", genre: 'Heritage / Indie' },
   PQR: { artist: 'Pond / Queen P', track: 'Paint Me Silver', genre: 'Psychedelic Rock / Hip Hop' },
   XYZ: { artist: 'Xavier Rudd / Yothu Yindi', track: 'Treaty (Revisited)', genre: 'Roots / Indigenous' },
   A: { artist: 'Amyl and the Sniffers', track: 'U Should Not Be Doing That', genre: 'Punk Rock' },
-  B: { artist: 'Ben Lee', track: 'Catch My Disease (Ausify Mix)', genre: 'Indie Pop' },
+  B: { artist: 'Ben Lee', track: 'Catch My Disease', genre: 'Indie Pop' },
   C: { artist: 'Camp Cope', track: 'The Opener', genre: 'Alt Rock' },
   D: { artist: 'Darcie Haven', track: 'I Wanna Be Like You', genre: 'Indie Pop' },
   E: { artist: 'Emma Donovan', track: 'Hold On', genre: 'Soul / Indigenous' },
@@ -58,9 +58,9 @@ const ARTIST_MAP: Record<string, { artist: string; track: string; genre: string 
   N: { artist: 'Ninajirachi', track: 'Slytherin', genre: 'Hyperpop / Dance' },
   O: { artist: 'Ocean Alley', track: 'Confidence', genre: 'Psychedelic Reggae' },
   P: { artist: 'Pond', track: 'Paint Me Silver', genre: 'Psychedelic' },
-  Q: { artist: 'Queen P', track: 'Crown Me', genre: 'Aussie Hip Hop' },
+  Q: { artist: 'Queen P', track: 'Crown Me', genre: 'Hip Hop' },
   R: { artist: 'Rachael Fahim', track: 'Middle Ground', genre: 'Country Pop' },
-  S: { artist: 'Shannon Noll', track: 'What About Me (Revisited)', genre: 'Aussie Rock' },
+  S: { artist: 'Shannon Noll', track: 'What About Me (Revisited)', genre: 'Rock' },
   T: { artist: 'Thelma Plum', track: 'Better in Blak', genre: 'Indie Folk' },
   U: { artist: 'Unknown Mortal Orchestra', track: 'Multi-Love', genre: 'Lo-Fi Psyche' },
   V: { artist: 'Vance Joy', track: 'Riptide', genre: 'Folk' },
@@ -87,9 +87,9 @@ export default function LetterModal({ isOpen, onClose, initialLetter = '123' }: 
   const tracks: any[] = currentPlaylist?.tracks || [];
 
   const currentArtist = ARTIST_MAP[selectedLetter] || {
-    artist: tracks[0]?.artist?.name || 'Australian Indie Artist',
-    track: tracks[0]?.name || 'Homegrown Sound',
-    genre: 'Aus Music',
+    artist: tracks[0]?.artist?.name || 'Featured Artist',
+    track: tracks[0]?.name || 'Selected Track',
+    genre: 'Playlist',
   };
 
   const handleSelect = (char: string) => {
@@ -128,7 +128,7 @@ export default function LetterModal({ isOpen, onClose, initialLetter = '123' }: 
         {/* Alphabet Grid (23 Playlists) */}
         <div className="my-5">
           <p className="text-xs text-gray-400 mb-3 uppercase tracking-wider">
-            Choose a playlist to discover Aussie artists:
+            Choose a playlist to listen to our songs:
           </p>
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
             {PLAYLIST_KEYS.map((char) => {
@@ -212,7 +212,7 @@ export default function LetterModal({ isOpen, onClose, initialLetter = '123' }: 
                     <div className="truncate">
                       <div className="font-bold truncate text-white">{t.name}</div>
                       <div className="text-[11px] text-gray-400 truncate">
-                        {t.artist?.name || 'Aussie Artist'} {t.album ? `• ${t.album}` : ''}
+                        {t.artist?.name || 'Unknown Artist'} {t.album ? `• ${t.album}` : ''}
                       </div>
                     </div>
                   </div>

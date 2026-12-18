@@ -285,7 +285,7 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
       <canvas
         ref={canvasRef}
         className="w-full h-full block touch-none"
-        title="Ausify Daily - Right click to save image"
+        title="#031 Daily Playlist - Right click to save image"
       />
     </div>
   );

@@ -108,7 +108,7 @@ export default function MyLikesDrawer({
     }
   }, [isOpen, currentTrackIndex, favoriteTracks]);
 
-  // Active track dynamically displayed in the green SHOW YOUR SUPPORT card
+  // Active track dynamically displayed in the green ARTIST INFO card
   const activeTrack = useMemo(() => {
     if (selectedTrackId) {
       const found = favoriteTracks.find((f) => String(f.track.id) === String(selectedTrackId));
@@ -225,7 +225,7 @@ export default function MyLikesDrawer({
               mobileTab === 'support' ? 'bg-[#2ee68b] text-black' : 'text-white hover:bg-white/10'
             }`}
           >
-            SUPPORT ARTIST
+            ARTIST INFO
           </button>
         </div>
       )}
@@ -449,7 +449,7 @@ export default function MyLikesDrawer({
       </div>
 
       {/* ============================================================== */}
-      {/* 2. GREEN "SHOW YOUR SUPPORT" TICKET CARD                       */}
+      {/* 2. GREEN "ARTIST INFO" TICKET CARD                             */}
       {/* Slides smoothly beside the pink card when open                 */}
       {/* ============================================================== */}
       <div
@@ -482,7 +482,7 @@ export default function MyLikesDrawer({
         {/* Top Black Bar */}
         <div className="h-7 bg-black flex items-center justify-center px-3 text-[#2ee68b] border-b border-black shrink-0 relative">
           <span className="font-['Merchant_Copy',monospace] text-[10px] sm:text-[11px] font-bold tracking-widest uppercase">
-            ✳ SHOW YOUR SUPPORT ✳
+            ✳ ARTIST INFO ✳
           </span>
           <button
             onClick={() => {

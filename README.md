@@ -1,6 +1,6 @@
-# Ausify - Retro Music Player & Media Dashboard
+# #031 - Retro Music Player, Memories & Birthday Keepsake
 
-A tactile, retro-futuristic Australian music discovery web application featuring interactive 3D spinning CD jewel cases, CRT post-processing bloom shaders, procedural Web Audio sound effects, and a dedicated Supabase cloud management dashboard.
+A tactile, retro-futuristic birthday & 1st anniversary web application for Elisa by Zuppy featuring an interactive 3D envelope intro, 3D spinning CD jewel cases, CRT post-processing shaders, procedural Web Audio sound effects, and a dedicated PostgreSQL media management dashboard.
 
 ## Live Deployment
 - **Web App**: [http://liebe.arxenovasocial.com](http://liebe.arxenovasocial.com)

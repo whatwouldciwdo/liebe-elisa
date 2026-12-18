@@ -23,7 +23,7 @@ export const CrtShader = {
     uniform vec2 uResolution;
     varying vec2 vUv;
 
-    // Exact pseudo-random noise generator from Ausify (module 6023)
+    // Pseudo-random CRT grain noise generator
     float crtRand(float s) {
       return fract(sin(s) * 123400.0);
     }

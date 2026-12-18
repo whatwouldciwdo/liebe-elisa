@@ -238,7 +238,7 @@ export interface CdAnimParams {
 }
 
 /**
- * Updates a 3D CD Jewel Case with Ausify-style organic 3D floating, gentle multi-axis
+ * Updates a 3D CD Jewel Case with organic 3D floating, gentle multi-axis
  * rocking/tilting, and smooth pointer-reactive hover tilt & pop.
  */
 export function updateCdJewelCaseAnimation(cd: CdJewelCaseHandle, p: CdAnimParams) {
@@ -250,7 +250,7 @@ export function updateCdJewelCaseAnimation(cd: CdJewelCaseHandle, p: CdAnimParam
   const floatAmp = Math.max(4, p.cdSize * 0.03);
   const floatY = Math.sin(p.time * 1.15 + phase) * floatAmp;
 
-  // 2. Smooth 3D idle rocking (Ausify /player jewel case floating sway)
+  // 2. Smooth 3D idle rocking (/player jewel case floating sway)
   // Left CD rests angled slightly right (+yaw), right CD slightly left (-yaw) — mirrored balance!
   const restYaw = isLeft ? 0.14 : -0.14;
   const idleYaw = restYaw + Math.sin(p.time * 0.78 + rotPhase) * 0.22;

@@ -87,20 +87,20 @@ export interface HeadlineConfig {
   line1: string;          // Baris 1: 'Discover and support local artists to'
   line2: string;          // Baris 2: 'take back your algorithm.'
   listenNow: string;      // Subtitle / Label: 'LISTEN NOW'
-  whatIsAusify?: string;  // Tombol pojok kanan atas: 'WHO MADE THIS?'
-  dailyCdLabel?: string;  // Label bawah CD Kiri: 'CHOOSE A LETTER'
-  vibeCdLabel?: string;   // Label bawah CD Kanan: 'CHOOSE A VIBE'
-  watchVideo?: string;    // Tombol video bawah: '📼  WATCH AUSIFY VIDEO'
+  aboutBtn?: string;      // Tombol pojok kanan atas: 'WHO MADE THIS?'
+  dailyCdLabel?: string;  // Label bawah CD Kiri: 'EXPLORE PLAYLIST'
+  vibeCdLabel?: string;   // Label bawah CD Kanan: 'EXPLORE MEMORIES'
+  watchVideo?: string;    // Tombol video bawah: '📼  WATCH #031 VIDEO'
 }
 
 export const DEFAULT_HEADLINE_CONFIG: HeadlineConfig = {
   line1: 'Every love story is beautiful, but',
   line2: 'ours is my absolute favorite.',
   listenNow: 'START THE JOURNEY',
-  whatIsAusify: 'WHO MADE THIS?',
+  aboutBtn: 'WHO MADE THIS?',
   dailyCdLabel: 'EXPLORE PLAYLIST',
   vibeCdLabel: 'EXPLORE MEMORIES',
-  watchVideo: '📼  WATCH AUSIFY VIDEO',
+  watchVideo: '📼  WATCH #031 VIDEO',
 };
 
 type SparkleGlyph = 'starFilled' | 'starHollow' | 'asterisk' | 'splitCross' | 'plus' | 'dot' | 'tinyDot';
@@ -339,7 +339,7 @@ export interface CreditHitBox {
 
 export interface HudHitAreas {
   logo: { x: number; y: number; w: number; h: number };
-  whatIsAusify: { x: number; y: number; w: number; h: number };
+  aboutBtn: { x: number; y: number; w: number; h: number };
   dailyCd: { x: number; y: number; w: number; h: number };
   vibeCd: { x: number; y: number; w: number; h: number };
   watchVideo: { x: number; y: number; w: number; h: number };
@@ -350,13 +350,6 @@ export interface HudHitAreas {
   // Overlay common hit areas
   overlayClose?: { x: number; y: number; w: number; h: number };
   overlayBackdrop?: { x: number; y: number; w: number; h: number };
-
-  // Credit Overlay links
-  linkEd?: { x: number; y: number; w: number; h: number };
-  linkBureau?: { x: number; y: number; w: number; h: number };
-  linkLevelTwo?: { x: number; y: number; w: number; h: number };
-  linkDisco?: { x: number; y: number; w: number; h: number };
-  linkMusicAus?: { x: number; y: number; w: number; h: number };
 
   // Privacy Overlay links
   linkPrivacyHere?: { x: number; y: number; w: number; h: number };
@@ -444,7 +437,7 @@ export class HudRenderer {
     this.overlayCtx = this.overlayCanvas.getContext('2d')!;
     this.hitAreas = {
       logo: { x: 0, y: 0, w: 0, h: 0 },
-      whatIsAusify: { x: 0, y: 0, w: 0, h: 0 },
+      aboutBtn: { x: 0, y: 0, w: 0, h: 0 },
       dailyCd: { x: 0, y: 0, w: 0, h: 0 },
       vibeCd: { x: 0, y: 0, w: 0, h: 0 },
       watchVideo: { x: 0, y: 0, w: 0, h: 0 },
@@ -564,7 +557,7 @@ export class HudRenderer {
     const centerX = width / 2;
 
     // ==========================================================
-    // 1. TOP NEON PINK BAR (Exact Ausify Spec: #FF7FEC)
+    // 1. TOP NEON PINK BAR (#FF7FEC)
     // ==========================================================
     const barWidth = width - margin * 2;
     ctx.save();
@@ -579,7 +572,7 @@ export class HudRenderer {
     ctx.restore();
 
     // ==========================================================
-    // 2. ANIMATED #AUSIFY LOGO (Sprite Sheet)
+    // 2. ANIMATED #031 LOGO (Sprite Sheet)
     // ==========================================================
     const logoY = margin + barHeight + 9;
     const logoW = isMobile ? 95 : 115;
@@ -635,7 +628,7 @@ export class HudRenderer {
     ctx.shadowBlur = isWhoTopHovered ? 10 : 4;
     ctx.fillStyle = isWhoTopHovered ? '#ffffff' : '#ff7fec';
 
-    const whoTopText = this.headlineConfig.whatIsAusify || 'WHO MADE THIS?';
+    const whoTopText = this.headlineConfig.aboutBtn || 'WHO MADE THIS?';
     const textWidth = ctx.measureText(whoTopText).width;
     ctx.fillText(whoTopText, width - margin, textY);
     ctx.restore();
@@ -646,7 +639,7 @@ export class HudRenderer {
       w: textWidth + 16,
       h: logoH,
     };
-    this.hitAreas.whatIsAusify = { x: 0, y: 0, w: 0, h: 0 };
+    this.hitAreas.aboutBtn = { x: 0, y: 0, w: 0, h: 0 };
 
     // ==========================================================
     // 4-6. HERO LAYOUT (Headline + Sparkle Subtitle + Two CDs)
@@ -690,7 +683,7 @@ export class HudRenderer {
       lineHeight = fontSize * 1.15;
       const headlineBlockH = headlineLinesCount > 1 ? fontSize + lineHeight : fontSize;
 
-      // Generous breathing gaps matching Ausify mobile reference
+      // Generous breathing gaps for mobile layout
       const gapHeadlineToSub = Math.max(22, Math.min(44, Math.round(availH * 0.072)));
       const gapSubToCd = Math.max(20, Math.min(40, Math.round(availH * 0.062)));
       const labelSpace = 34;
@@ -777,7 +770,7 @@ export class HudRenderer {
     const listenNowText = this.headlineConfig.listenNow;
     ctx.fillText(listenNowText, centerX, listenNowY);
 
-    // Animated blinking/twinkling Ausify sparkles flanking left & right
+    // Animated blinking/twinkling pixel sparkles flanking left & right
     const halfListenW = ctx.measureText(listenNowText).width / 2;
     const availSideW = Math.max(28, (width - halfListenW * 2) / 2 - (isMobile ? 10 : 20));
     const sparkleScale = Math.min(isMobile ? 0.88 : 1.0, Math.max(0.55, availSideW / 94));
@@ -936,7 +929,7 @@ export class HudRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isVideoHovered ? '#ffffff' : '#00f5d4';
-    ctx.fillText(this.headlineConfig.watchVideo || '📼  WATCH AUSIFY VIDEO', centerX, bottomBtnY + btnH / 2);
+    ctx.fillText(this.headlineConfig.watchVideo || '📼  WATCH #031 VIDEO', centerX, bottomBtnY + btnH / 2);
     ctx.restore();
 
     // Footer Links: PRIVACY  ●  STATUS
@@ -1415,11 +1408,6 @@ export class HudRenderer {
       this.lastOverlay = null;
       delete this.hitAreas.overlayClose;
       delete this.hitAreas.overlayBackdrop;
-      delete this.hitAreas.linkEd;
-      delete this.hitAreas.linkBureau;
-      delete this.hitAreas.linkLevelTwo;
-      delete this.hitAreas.linkDisco;
-      delete this.hitAreas.linkMusicAus;
       delete this.hitAreas.linkPrivacyHere;
     }
   }

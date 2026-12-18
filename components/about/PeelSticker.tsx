@@ -34,7 +34,7 @@ const PEEL_VERTEX_SHADER = /* glsl */ `
   }
 `;
 
-// Real-time cylinder-roll vinyl sticker peel shader (recreating Ausify's GLSL curl physics)
+// Real-time cylinder-roll vinyl sticker peel shader (WebGL curl physics)
 const PEEL_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
@@ -274,7 +274,7 @@ export default function PeelSticker({
       }
     }
 
-    // Peel physics state (mirrors Ausify's mousePeel + peelInView state machine)
+    // Peel physics state (mousePeel + peelInView state machine)
     let isInView = false;
     let unpeelActive = false;
     let isPointerInside = false;
@@ -366,7 +366,7 @@ export default function PeelSticker({
 
       if (unpeelActive) {
         if (isPointerInside) {
-          // Exact Ausify mouse hover curl formula: curls the edge nearest the cursor
+          // Interactive mouse hover curl formula: curls the edge nearest the cursor
           const xFactor = 1 - smoothstep(0, 0.3, Math.max(0, -mouseX, mouseX - 1));
           const edgeFactor = (dist: number) => (1 - smoothstep(0, 0.5, dist)) * xFactor;
           targetTop = curlTop * edgeFactor(Math.abs(mouseY - 1));

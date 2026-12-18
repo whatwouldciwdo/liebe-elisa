@@ -14,7 +14,7 @@ import SyncedLyricsModal from '@/components/modals/SyncedLyricsModal';
 import TrackInfoOverlay from '@/components/player/TrackInfoOverlay';
 import PlaylistOnboardingCard from '@/components/player/PlaylistOnboardingCard';
 
-// Fine analog 35mm film grain shader matching Ausify's playlist player backdrop
+// Fine analog 35mm film grain shader for the playlist player backdrop
 // Zero horizontal jitter, zero chromatic aberration blur, zero harsh CRT scanlines
 const PlayerFilmGrainShader = {
   uniforms: {
@@ -297,7 +297,7 @@ export default function PlaylistPlayerCanvas({
     const mainQuad = new THREE.Mesh(new THREE.PlaneGeometry(width, height), quadMat);
     mainScene.add(mainQuad);
 
-    // 3. Analog Film Grain Post-Processing Shader (Matches Ausify Player Backdrop)
+    // 3. Analog Film Grain Post-Processing Shader
     let renderTarget = new THREE.WebGLRenderTarget(Math.floor(width * dpr), Math.floor(height * dpr), {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
@@ -393,7 +393,7 @@ export default function PlaylistPlayerCanvas({
           router.push('/player');
         } else if (hit === 'backBtn') {
           router.push('/daily');
-        } else if (hit === 'whatIsAusify') {
+        } else if (hit === 'aboutBtn') {
           onOpenAboutRef.current?.();
         } else if (hit === 'repeatBox') {
           playerRenderer.isRepeat = !playerRenderer.isRepeat;
@@ -605,7 +605,7 @@ export default function PlaylistPlayerCanvas({
         />
       )}
 
-      {/* 2-Step Neon Acid-Yellow Onboarding Sticker Card (Matches Ausify Player Intro) */}
+      {/* 2-Step Neon Acid-Yellow Onboarding Sticker Card */}
       {overlayLayout && onboardingMetrics && playlist.tracks.length > 0 && (
         <PlaylistOnboardingCard
           isOpen={showOnboarding}

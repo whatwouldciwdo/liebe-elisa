@@ -109,7 +109,7 @@ export default function RetroCanvas({
     const overlayQuad = new THREE.Mesh(new THREE.PlaneGeometry(width, height), overlayMaterial);
     overlayScene.add(overlayQuad);
 
-    // 2B. True 3D Perspective Scene for Ausify-style Floating & Rocking CD Jewel Cases
+    // 2B. True 3D Perspective Scene for Floating & Rocking CD Jewel Cases
     const cdFov = 32;
     const calcCdCameraZ = (h: number) => h / (2 * Math.tan(THREE.MathUtils.degToRad(cdFov / 2)));
     const cdCamera = new THREE.PerspectiveCamera(cdFov, width / Math.max(1, height), 10, 5000);
@@ -235,32 +235,10 @@ export default function RetroCanvas({
           return;
         }
 
-        if (hit === 'linkEd') {
-          window.open('https://ed.studio/?utm_source=ausify.com', '_blank');
-          return;
-        }
-        if (hit === 'linkBureau') {
-          window.open('https://bureauofeverything.com', '_blank');
-          return;
-        }
-        if (hit === 'linkLevelTwo') {
-          window.open('https://www.leveltwo.com.au/', '_blank');
-          return;
-        }
-        if (hit === 'linkDisco') {
-          window.open('https://www.disco.ac/', '_blank');
-          return;
-        }
-        if (hit === 'linkMusicAus') {
-          window.open('https://creative.gov.au/music-australia', '_blank');
-          return;
-        }
         if (hit === 'linkPrivacyHere') {
-          window.open(
-            hudRenderer.privacyConfig.url ||
-              'https://creative.gov.au/about-us/corporate-documents/policies/privacy',
-            '_blank'
-          );
+          if (hudRenderer.privacyConfig.url && hudRenderer.privacyConfig.url !== '#') {
+            window.open(hudRenderer.privacyConfig.url, '_blank');
+          }
           return;
         }
 
@@ -269,7 +247,7 @@ export default function RetroCanvas({
           sound.playGlitch();
           router.push('/');
         }
-        else if (hit === 'whatIsAusify') onOpenAbout();
+        else if (hit === 'aboutBtn') onOpenAbout();
         else if (hit === 'dailyCd') {
           sound.playChime();
           router.push('/daily');
@@ -341,7 +319,7 @@ export default function RetroCanvas({
       hudRenderer.render(width, height, time);
       hudTexture.needsUpdate = true;
 
-      // Update 3D CD Jewel Cases (Ausify-style 3D floating, multi-axis rocking & hover tilt)
+      // Update 3D CD Jewel Cases (3D floating, multi-axis rocking & hover tilt)
       const { cdSize, cd1CenterX, cd2CenterX, cdCenterY } = hudRenderer.cdLayout;
       const overlayOpen = hudRenderer.activeOverlay !== null;
       updateCdJewelCaseAnimation(dailyCd3D, {
@@ -432,7 +410,7 @@ export default function RetroCanvas({
       <canvas
         ref={canvasRef}
         className="w-full h-full block touch-none"
-        title="Ausify WebGL Experience - Right click to save image"
+        title="#031 WebGL Experience - Right click to save image"
       />
     </div>
   );

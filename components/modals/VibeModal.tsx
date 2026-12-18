@@ -118,7 +118,7 @@ export default function VibeModal({ isOpen, onClose }: VibeModalProps) {
           <button
             onClick={() => {
               sound.playChime([523.25, 659.25, 783.99, 1046.5]);
-              alert('Now streaming selected vibe playlist via Ausify!');
+              alert('Now streaming selected vibe playlist on #031!');
             }}
             className="px-4 py-2 rounded bg-[#00f5d4] hover:bg-[#20ffe3] text-black font-bold text-xs uppercase tracking-widest shadow-[0_0_15px_#00f5d4] transition-all"
           >

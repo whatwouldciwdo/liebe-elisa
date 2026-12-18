@@ -1,5 +1,5 @@
-// Ausify Playlist Detail & Disc Player Canvas 2D Renderer
-// Pixel-perfect 1:1 clone matching the official Ausify production player
+// #031 Playlist Detail & Disc Player Canvas 2D Renderer
+// Interactive spinning CD player & ambient backdrop renderer
 
 export interface TrackData {
   id: string;
@@ -28,7 +28,7 @@ export interface PlaylistData {
 export interface PlayerHitAreas {
   logo: { x: number; y: number; w: number; h: number };
   backBtn: { x: number; y: number; w: number; h: number };
-  whatIsAusify: { x: number; y: number; w: number; h: number };
+  aboutBtn: { x: number; y: number; w: number; h: number };
   heartBox: { x: number; y: number; w: number; h: number };
   playBox: { x: number; y: number; w: number; h: number };
   nextBox: { x: number; y: number; w: number; h: number };
@@ -203,7 +203,7 @@ export class PlaylistPlayerRenderer {
   public hitAreas: PlayerHitAreas = {
     logo: { x: 0, y: 0, w: 0, h: 0 },
     backBtn: { x: 0, y: 0, w: 0, h: 0 },
-    whatIsAusify: { x: 0, y: 0, w: 0, h: 0 },
+    aboutBtn: { x: 0, y: 0, w: 0, h: 0 },
     heartBox: { x: 0, y: 0, w: 0, h: 0 },
     playBox: { x: 0, y: 0, w: 0, h: 0 },
     nextBox: { x: 0, y: 0, w: 0, h: 0 },
@@ -428,7 +428,7 @@ export class PlaylistPlayerRenderer {
     aCtx.fillStyle = '#000000';
     aCtx.fillRect(0, 0, w, h);
 
-    // 1. Subtle Ausify warm-left + cool-upper-right studio base lighting
+    // 1. Subtle warm-left + cool-upper-right studio base lighting
     //    Guarantees moody depth even for dark covers or before artwork finishes loading
     const warmGlow = aCtx.createRadialGradient(w * 0.34, h * 0.56, 6, w * 0.38, h * 0.56, w * 0.42);
     warmGlow.addColorStop(0, 'rgba(66, 44, 28, 0.52)');
@@ -483,7 +483,7 @@ export class PlaylistPlayerRenderer {
     }
 
     // 3. Soft elliptical dark vignette fading smoothly to pure #000000 at corners & edges
-    //    Matches Ausify reference: RGB ~ (24,20,18)/(28,32,35) behind CDs, (1,1,1) in corners
+    //    Balanced studio tone: RGB ~ (24,20,18)/(28,32,35) behind CDs, (1,1,1) in corners
     aCtx.save();
     aCtx.translate(w * 0.5, h * 0.5);
     aCtx.scale(1.18, 0.92);
@@ -539,7 +539,7 @@ export class PlaylistPlayerRenderer {
     const currentTrack = tracks[this.currentTrackIndex] || tracks[0];
 
     // ==========================================================
-    // 0. BLURRED AMBIENT ALBUM-COVER BACKDROP (Matches Ausify Player!)
+    // 0. BLURRED AMBIENT ALBUM-COVER BACKDROP
     //    (Fine analog 35mm film grain is composited on top in WebGL shader)
     // ==========================================================
     const activeArt = currentTrack?.artworkUrl
@@ -619,7 +619,7 @@ export class PlaylistPlayerRenderer {
       hudCtx.restore();
     }
 
-    // "♪ MUSIC PLAYER" label (crisp clean monospace — matches Ausify Image 1!)
+    // "♪ MUSIC PLAYER" label (crisp clean monospace)
     hudCtx.save();
     hudCtx.font = `600 ${isMobile ? 11.5 : 13}px ${CRISP_MONO_FONT}`;
     hudCtx.letterSpacing = '2px';
@@ -635,7 +635,7 @@ export class PlaylistPlayerRenderer {
     hudCtx.restore();
 
     // Top Right: Minimalist LYRICS trigger
-    this.hitAreas.whatIsAusify = { x: 0, y: 0, w: 0, h: 0 };
+    this.hitAreas.aboutBtn = { x: 0, y: 0, w: 0, h: 0 };
     if (currentTrack && tracks.length > 0) {
       const hasLyrics = Boolean(currentTrack.lyrics && currentTrack.lyrics.trim().length > 0);
       const lrcText = hasLyrics ? '♪ LYRICS •' : '♪ LYRICS';
@@ -985,7 +985,7 @@ export class PlaylistPlayerRenderer {
     }
 
     // ==========================================================
-    // 6. BOTTOM BAR (Exact Ausify Image 1 Spec: [ PLAYLIST ▼ | ↻ ])
+    // 6. BOTTOM BAR ([ PLAYLIST ▼ | ↻ ])
     // ==========================================================
     const displayName = this.playlist.name === '123' ? '031' : this.playlist.name;
     const dayIndex = DAILY_LETTER_MAP[this.playlist.name] || 23;
@@ -1061,7 +1061,7 @@ export class PlaylistPlayerRenderer {
     drawPixelDownArrow(hudCtx, arrowCx, arrowCy, textColor);
     hudCtx.restore();
 
-    // 2. Attached Right Square: [ ↻ ] Repeat/Loop toggle (Matches Ausify Image 1!)
+    // 2. Attached Right Square: [ ↻ ] Repeat/Loop toggle
     this.hitAreas.repeatBox = {
       x: repeatX,
       y: bottomRowY,
@@ -1139,7 +1139,7 @@ export class PlaylistPlayerRenderer {
 
     if (check(this.hitAreas.logo)) return 'logo';
     if (check(this.hitAreas.backBtn)) return 'backBtn';
-    if (check(this.hitAreas.whatIsAusify)) return 'whatIsAusify';
+    if (check(this.hitAreas.aboutBtn)) return 'aboutBtn';
     if (check(this.hitAreas.heartBox)) return 'heartBox';
     if (check(this.hitAreas.playBox)) return 'playBox';
     if (check(this.hitAreas.nextBox)) return 'nextBox';
@@ -1183,7 +1183,7 @@ function drawSilverHolographicCd(
   ctx.fillStyle = base;
   ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
 
-  // Subtle holographic conical rainbow diffraction streaks (Ausify silver CD reflection)
+  // Subtle holographic conical rainbow diffraction streaks (silver CD reflection)
   if (typeof ctx.createConicGradient === 'function') {
     const conic = ctx.createConicGradient(angleOffset, 0, 0);
     conic.addColorStop(0.0, 'rgba(255, 255, 255, 0.22)');

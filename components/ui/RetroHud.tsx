@@ -30,7 +30,7 @@ export default function RetroHud({
 
       {/* 2. TOP HEADER NAVIGATION */}
       <header className="flex items-center justify-between w-full pt-2">
-        {/* Logo: #AUSIFY with 90s glitch chromatic effect */}
+        {/* Logo: #031 with 90s glitch chromatic effect */}
         <div
           onClick={() => {
             sound.playGlitch();
@@ -46,7 +46,7 @@ export default function RetroHud({
           </div>
         </div>
 
-        {/* Right Nav: WHAT IS AUSIFY? & Sound Toggle */}
+        {/* Right Nav: WHO MADE THIS? & Sound Toggle */}
         <div className="pointer-events-auto flex items-center gap-4">
           <button
             onClick={() => {
@@ -66,14 +66,14 @@ export default function RetroHud({
             }}
             className="text-xs md:text-sm font-bold uppercase tracking-widest text-[#ffbe0b] hover:text-[#ff2a8d] drop-shadow-[0_0_8px_rgba(255,190,11,0.6)] transition-colors"
           >
-            WHAT IS AUSIFY?
+            WHO MADE THIS?
           </button>
         </div>
       </header>
 
       {/* 3. BOTTOM FOOTER CONTROLS */}
       <footer className="flex flex-col items-center gap-4 w-full pb-2">
-        {/* VHS Button: WATCH AUSIFY VIDEO */}
+        {/* VHS Button: WATCH #031 VIDEO */}
         <button
           onClick={() => {
             sound.playClick();
@@ -82,7 +82,7 @@ export default function RetroHud({
           className="pointer-events-auto flex items-center gap-2 px-5 py-2 rounded border border-[#00f5d4] bg-black/60 hover:bg-[#00f5d4]/15 text-[#00f5d4] hover:text-white font-bold text-xs uppercase tracking-widest shadow-[0_0_15px_rgba(0,245,212,0.3)] hover:shadow-[0_0_25px_#00f5d4] transition-all hover:scale-105"
         >
           <Video className="w-4 h-4 text-[#ff2a8d]" />
-          <span>WATCH AUSIFY VIDEO</span>
+          <span>WATCH #031 VIDEO</span>
         </button>
 
         {/* Bottom Links */}

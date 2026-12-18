@@ -1,5 +1,5 @@
 // Daily A-Z List Canvas 2D Renderer
-// Matches the centered, pill-button & gentle-arch layout of ausify.com.au/player/select
+// Centered pill-button & gentle-arch layout for /daily selection
 
 export const DAILY_LETTERS = [
   '031',
@@ -426,7 +426,7 @@ export class DailyRenderer {
       gapLineToBtn +
       btnH;
 
-    // Optical vertical center (46% between topSafe and bottomSafe — matches Ausify select!)
+    // Optical vertical center (46% between topSafe and bottomSafe)
     const stackTop = Math.max(topSafe, Math.round(topSafe + (availH - totalStackH) * 0.46));
     const titleY = stackTop + titleFontSize * 0.5;
     const headerBottomY = titleY + headerBlockH;
@@ -498,7 +498,7 @@ export class DailyRenderer {
     // ==========================================================
     // 5. GENTLE-ARCH A-Z SELECTION WHEEL (Centered at apexY)
     // ==========================================================
-    // Subtle graceful arch matching ausify.com.au/player/select
+    // Subtle graceful horizontal arch
     const archHeight = isMobile ? 24 : 34;
     const itemSpacing = isMobile
       ? Math.min(width * 0.34, 138)

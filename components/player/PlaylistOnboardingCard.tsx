@@ -35,7 +35,7 @@ const SOLID_HEART_PIXELS: [number, number][] = (() => {
   return pts;
 })();
 
-// Outer stepped pixel-heart dotted contour matching Ausify Step 2 reference
+// Outer stepped pixel-heart dotted contour for Step 2 card
 const DOTTED_HEART_OUTLINE: [number, number][] = [
   // Top-left lobe arch
   [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1],
@@ -312,7 +312,7 @@ export default function PlaylistOnboardingCard({
 
               {/* Middle: Stepped Dotted Border + Instrument Serif Copy */}
               <div className="relative my-auto flex w-full max-w-[292px] items-center justify-center py-4">
-                {/* Stepped rounded dotted outline matching Ausify Step 1 */}
+                {/* Stepped rounded dotted outline for Step 1 card */}
                 <svg
                   viewBox="0 0 280 158"
                   fill="none"

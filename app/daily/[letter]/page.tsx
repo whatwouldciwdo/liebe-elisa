@@ -117,7 +117,7 @@ export default function DailyPlaylistPage({ params }: DailyPlaylistPageProps) {
   }, [supabaseTracks, rawPlaylist.tracks]);
 
   const playlist: PlaylistData = useMemo(() => ({
-    id: rawPlaylist.id || `ausify25az-${targetKey.toLowerCase()}`,
+    id: rawPlaylist.id || `liebe031-${targetKey.toLowerCase()}`,
     name: rawPlaylist.name || targetKey,
     type: rawPlaylist.type || 'AZ',
     tracks: combinedTracks,
@@ -157,7 +157,7 @@ export default function DailyPlaylistPage({ params }: DailyPlaylistPageProps) {
   // Load liked tracks from localStorage on mount
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('ausify_liked_tracks');
+      const saved = localStorage.getItem('liebe_liked_tracks');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -180,7 +180,7 @@ export default function DailyPlaylistPage({ params }: DailyPlaylistPageProps) {
         next = [...prev, idStr];
       }
       try {
-        localStorage.setItem('ausify_liked_tracks', JSON.stringify(next));
+        localStorage.setItem('liebe_liked_tracks', JSON.stringify(next));
       } catch (e) {
         console.error(e);
       }
@@ -193,15 +193,14 @@ export default function DailyPlaylistPage({ params }: DailyPlaylistPageProps) {
   return (
     <main className="fixed inset-0 w-full h-full h-[100dvh] overflow-hidden bg-black">
       {/* 
-        3D CD DISC PLAYER & CRT SHADER CANVAS
+        3D CD DISC PLAYER & FILM GRAIN CANVAS
         Features:
-        - 1:1 replica of official Ausify player (ausify.com.au/daily/t)
-        - Horizontal circular CD discs carousel with official artwork from Firebase
+        - Horizontal circular CD discs carousel with artwork
         - Spinning center disc with concentric rings & spindle hole
-        - Top Neon Pink Bar, #AUSIFY logo sprite, WHAT IS AUSIFY?
+        - Top Neon Pink Bar, #031 logo sprite, MUSIC PLAYER header
         - Track Title, Artist Name & 6 Streaming platform icons above discs
         - [ ♥ ] [ ▶ ] [ ►► ] control boxes
-        - Bottom bar: [ 🎫 HOW TO DEFY ], [ DAILY 19 - T ▼ ], [ MY LIKES ] tilted sticker card
+        - Bottom bar: [ PLAYLIST ▼ | ↻ ] & MY LIKES drawer
       */}
       <PlaylistPlayerCanvas
         playlist={playlist}

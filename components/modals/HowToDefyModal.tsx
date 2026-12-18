@@ -22,7 +22,7 @@ export default function HowToDefyModal({ isOpen, onClose }: HowToDefyModalProps)
         <div className="flex items-center justify-between pb-3 border-b border-[#FF7FEC]/30">
           <div className="flex items-center gap-2 text-[#00f5d4]">
             <Sparkles className="w-4 h-4 animate-spin" />
-            <span className="text-xs uppercase tracking-widest font-bold">HOW TO DEFY</span>
+            <span className="text-xs uppercase tracking-widest font-bold">HOW TO LISTEN</span>
           </div>
           <button
             onClick={() => {
@@ -43,9 +43,9 @@ export default function HowToDefyModal({ isOpen, onClose }: HowToDefyModalProps)
               1
             </div>
             <div>
-              <h4 className="font-bold text-sm text-[#FF7FEC] mb-1">SEARCH AUSSIE ARTISTS</h4>
+              <h4 className="font-bold text-sm text-[#FF7FEC] mb-1">EXPLORE OUR PLAYLIST</h4>
               <p className="text-xs text-gray-300 leading-relaxed">
-                Break out of global algorithms by exploring local independent music across Australia from A to Z.
+                Pick any letter from A to Z to discover songs chosen especially for you.
               </p>
             </div>
           </div>
@@ -55,9 +55,9 @@ export default function HowToDefyModal({ isOpen, onClose }: HowToDefyModalProps)
               2
             </div>
             <div>
-              <h4 className="font-bold text-sm text-[#FF7FEC] mb-1">LISTEN & STREAM DIRECTLY</h4>
+              <h4 className="font-bold text-sm text-[#FF7FEC] mb-1">LISTEN &amp; READ LYRICS</h4>
               <p className="text-xs text-gray-300 leading-relaxed">
-                Spin any CD disc or use the streaming links (Spotify, Apple Music, Bandcamp) to add homegrown tracks to your daily rotation.
+                Spin any CD disc, open the lyrics booklet, or jump straight to your favorite streaming app.
               </p>
             </div>
           </div>
@@ -67,9 +67,9 @@ export default function HowToDefyModal({ isOpen, onClose }: HowToDefyModalProps)
               3
             </div>
             <div>
-              <h4 className="font-bold text-sm text-[#FF7FEC] mb-1">DEFY YOUR FEED</h4>
+              <h4 className="font-bold text-sm text-[#FF7FEC] mb-1">SAVE YOUR FAVORITES</h4>
               <p className="text-xs text-gray-300 leading-relaxed">
-                Every stream and search retrains the recommendation engines to celebrate diverse Australian musical culture.
+                Tap the heart icon on any track to keep your favorites collected in My Likes.
               </p>
             </div>
           </div>
@@ -83,7 +83,7 @@ export default function HowToDefyModal({ isOpen, onClose }: HowToDefyModalProps)
           }}
           className="w-full py-2.5 rounded bg-[#FF7FEC] text-black font-bold uppercase text-xs tracking-widest shadow-[0_0_15px_#FF7FEC] hover:bg-white transition-all cursor-pointer"
         >
-          START DEFYING
+          START LISTENING
         </button>
       </div>
     </div>

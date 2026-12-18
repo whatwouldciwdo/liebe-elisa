@@ -49,7 +49,7 @@ export default function TracklistDrawer({
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#FF7FEC]/30 bg-black/50 shrink-0">
           <div>
             <div className="text-[10px] text-[#00f5d4] uppercase tracking-widest">
-              OFFICIAL AUSIFY ARCHIVE
+              #031 PLAYLIST ARCHIVE
             </div>
             <h2 className="text-lg sm:text-xl font-bold tracking-wider text-[#FF7FEC]">
               PLAYLIST ‘{playlistName}’ ({tracks.length} TRACKS)
@@ -135,7 +135,7 @@ export default function TracklistDrawer({
                         {track.name}
                       </div>
                       <div className="text-xs text-gray-400 truncate">
-                        {track.artist?.name || 'Aussie Artist'}
+                        {track.artist?.name || 'Unknown Artist'}
                         {track.album ? ` • ${track.album}` : ''}
                       </div>
                     </div>

@@ -23,7 +23,7 @@ export default function VideoModal({ isOpen, onClose }: VideoModalProps) {
           <div className="flex items-center gap-2 text-[#ff4bb6]">
             <Film className="w-5 h-5" />
             <span className="text-sm font-bold tracking-widest uppercase">
-              AUSIFY VHS // CAMPAIGN FILM (2025)
+              #031 VHS // SPECIAL FILM
             </span>
           </div>
           <button
@@ -42,7 +42,7 @@ export default function VideoModal({ isOpen, onClose }: VideoModalProps) {
           <iframe
             className="w-full h-full"
             src="https://www.youtube-nocookie.com/embed/WpzuiQYAKCQ?autoplay=1&rel=0&modestbranding=1"
-            title="Ausify Your Algo Film"
+            title="#031 Special Film"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
           />

@@ -16,19 +16,19 @@ export default function InfoModal({ isOpen, onClose, type }: InfoModalProps) {
 
   const contentMap = {
     about: {
-      title: 'WHAT IS AUSIFY?',
+      title: 'ABOUT #031',
       icon: Globe,
       color: '#ff2a8d',
       body: (
         <div className="space-y-4 text-sm leading-relaxed text-gray-300">
           <p className="text-white font-semibold">
-            Algorithms are spoon-feeding you the same 50 global pop tracks on repeat. Ausify is a digital defiance experiment.
+            #031 is a personal digital keepsake made to celebrate Elisa&apos;s birthday and our first anniversary together.
           </p>
           <p>
-            Australia is home to some of the world's most vibrant, unconventional, and genre-defying independent artists. From Melbourne's gritty laneway rock to remote Indigenous communities making groundbreaking hip hop, Ausify connects listeners directly with homegrown Aussie sounds.
+            From the songs that remind me of you to the memories we want to keep forever, every corner here is handcrafted with love.
           </p>
           <p className="text-[#00f5d4] border-l-2 border-[#00f5d4] pl-3 italic">
-            "Search. Listen. Defy the algorithm."
+            &ldquo;Songs, memories, and our first year together.&rdquo;
           </p>
         </div>
       ),
@@ -40,25 +40,25 @@ export default function InfoModal({ isOpen, onClose, type }: InfoModalProps) {
       body: (
         <div className="space-y-4 text-sm leading-relaxed text-gray-300">
           <p>
-            Ausify is an award-winning creative digital experience developed by creative agencies <strong className="text-white">ED. Studio</strong>, <strong className="text-white">Bureau of Everything</strong>, and <strong className="text-white">Music Australia</strong>.
+            #031 was built from scratch by <strong className="text-white">Zuppy</strong> with love for <strong className="text-white">Elisa</strong>.
           </p>
           <p>
-            Built using modern WebGL Shaders, Next.js, and procedural sound design to replicate the tactile nostalgia of 90s cassette tapes and CD jewel cases.
+            Built using modern WebGL Shaders, Next.js, and procedural sound design to bring together our favorite tracks and memories in a tactile retro CD experience.
           </p>
         </div>
       ),
     },
     privacy: {
-      title: 'PRIVACY & ALGORITHM POLICY',
+      title: 'PRIVACY POLICY',
       icon: Shield,
       color: '#ffbe0b',
       body: (
         <div className="space-y-4 text-sm leading-relaxed text-gray-300">
           <p>
-            Unlike mainstream streaming monopolies, Ausify does <strong>NOT</strong> track your personal data, build behavioral advertising dossiers, or sell your habits to third-party data brokers.
+            #031 is a private space made just for us. It does <strong>NOT</strong> track your personal data, build advertising profiles, or share anything with third parties.
           </p>
           <p>
-            Your listening discovery is purely serendipitous, unfiltered, and private.
+            Every playlist, note, and memory stays purely personal and private.
           </p>
         </div>
       ),
