@@ -159,7 +159,7 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
       if (hit) {
         sound.playClick();
 
-        if (hit === 'home') {
+        if (hit === 'home' || hit === 'logo') {
           router.push('/');
         } else if (hit === 'prev') {
           dailyRenderer.prev();
@@ -241,7 +241,7 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
       const time = currentTime * 0.001;
 
       // Update 2D Canvas Scene
-      dailyRenderer.render(width, height);
+      dailyRenderer.render(width, height, time);
       dailyTexture.needsUpdate = true;
 
       // Update CRT shader uniforms
