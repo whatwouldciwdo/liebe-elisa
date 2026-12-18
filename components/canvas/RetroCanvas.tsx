@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { useRouter } from 'next/navigation';
 import { CrtShader } from './CrtEffect';
 import { HudRenderer } from '@/lib/hudRenderer';
+import { createCdJewelCase, updateCdJewelCaseAnimation } from '@/lib/cdCase3D';
 import { sound } from '@/lib/audio';
 
 interface RetroCanvasProps {
@@ -64,14 +65,21 @@ export default function RetroCanvas({
     });
     renderer.setSize(width, height);
     renderer.setPixelRatio(dpr);
+    renderer.autoClear = false;
 
-    // 2. 2D HUD Canvas & Texture (contains Top bar, animated logo, headline, LISTEN NOW, CDs, buttons, and Credit Overlay)
+    // 2. 2D HUD Canvas & Overlay Canvas (3D CDs render between HUD base and overlays!)
     const hudRenderer = new HudRenderer();
+    hudRenderer.render2DCds = false;
+    hudRenderer.separateOverlayLayer = true;
     hudRenderer.resize(width, height, dpr);
 
     const hudTexture = new THREE.CanvasTexture(hudRenderer.canvas);
     hudTexture.minFilter = THREE.LinearFilter;
     hudTexture.magFilter = THREE.LinearFilter;
+
+    const overlayTexture = new THREE.CanvasTexture(hudRenderer.overlayCanvas);
+    overlayTexture.minFilter = THREE.LinearFilter;
+    overlayTexture.magFilter = THREE.LinearFilter;
 
     const mainScene = new THREE.Scene();
     mainScene.background = new THREE.Color(0x000000);
@@ -93,12 +101,52 @@ export default function RetroCanvas({
     const hudQuad = new THREE.Mesh(new THREE.PlaneGeometry(width, height), hudMaterial);
     mainScene.add(hudQuad);
 
-    // 3. Post-Processing Pipeline (FBO + CRT Shader Quad)
-    let renderTarget = new THREE.WebGLRenderTarget(width * dpr, height * dpr, {
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      format: THREE.RGBAFormat,
+    const overlayScene = new THREE.Scene();
+    const overlayMaterial = new THREE.MeshBasicMaterial({
+      map: overlayTexture,
+      transparent: true,
     });
+    const overlayQuad = new THREE.Mesh(new THREE.PlaneGeometry(width, height), overlayMaterial);
+    overlayScene.add(overlayQuad);
+
+    // 2B. True 3D Perspective Scene for Ausify-style Floating & Rocking CD Jewel Cases
+    const cdFov = 32;
+    const calcCdCameraZ = (h: number) => h / (2 * Math.tan(THREE.MathUtils.degToRad(cdFov / 2)));
+    const cdCamera = new THREE.PerspectiveCamera(cdFov, width / Math.max(1, height), 10, 5000);
+    cdCamera.position.set(0, 0, calcCdCameraZ(height));
+
+    const cdScene = new THREE.Scene();
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+    cdScene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    keyLight.position.set(-280, 380, 720);
+    cdScene.add(keyLight);
+
+    const pinkRimLight = new THREE.DirectionalLight(0xff7fec, 0.65);
+    pinkRimLight.position.set(360, 180, 260);
+    cdScene.add(pinkRimLight);
+
+    const cyanRimLight = new THREE.DirectionalLight(0x00f5d4, 0.28);
+    cyanRimLight.position.set(-340, -240, 240);
+    cdScene.add(cyanRimLight);
+
+    const textureLoader = new THREE.TextureLoader();
+    const dailyCd3D = createCdJewelCase('/cd-daily-cover.png', 0xff7fec, textureLoader);
+    const vibeCd3D = createCdJewelCase('/cd-vibe-cover.png', 0xffffff, textureLoader);
+    cdScene.add(dailyCd3D.group);
+    cdScene.add(vibeCd3D.group);
+
+    // 3. Post-Processing Pipeline (FBO + CRT Shader Quad)
+    const createRenderTarget = (w: number, h: number) =>
+      new THREE.WebGLRenderTarget(w * dpr, h * dpr, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        samples: 4,
+      });
+
+    let renderTarget = createRenderTarget(width, height);
 
     const postScene = new THREE.Scene();
     const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -116,11 +164,17 @@ export default function RetroCanvas({
 
     // 4. Mouse Interaction
     let lastHit: string | null = null;
+    let pointerX = width / 2;
+    let pointerY = height / 2;
+    let hasPointer = false;
 
     const onPointerMove = (e: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
+      pointerX = mouseX;
+      pointerY = mouseY;
+      hasPointer = true;
 
       const hit = hudRenderer.checkHit(mouseX, mouseY);
       if (
@@ -230,7 +284,12 @@ export default function RetroCanvas({
       }
     };
 
+    const onPointerLeave = () => {
+      hasPointer = false;
+    };
+
     window.addEventListener('mousemove', onPointerMove);
+    document.addEventListener('mouseleave', onPointerLeave);
     window.addEventListener('click', onClick);
 
     // 5. Resize handler
@@ -248,15 +307,17 @@ export default function RetroCanvas({
 
       hudQuad.geometry.dispose();
       hudQuad.geometry = new THREE.PlaneGeometry(width, height);
+      overlayQuad.geometry.dispose();
+      overlayQuad.geometry = new THREE.PlaneGeometry(width, height);
       hudRenderer.resize(width, height, dpr);
+
+      cdCamera.aspect = width / Math.max(1, height);
+      cdCamera.position.z = calcCdCameraZ(height);
+      cdCamera.updateProjectionMatrix();
 
       renderer.setSize(width, height);
       renderTarget.dispose();
-      renderTarget = new THREE.WebGLRenderTarget(width * dpr, height * dpr, {
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        format: THREE.RGBAFormat,
-      });
+      renderTarget = createRenderTarget(width, height);
       crtMaterial.uniforms.tDiffuse.value = renderTarget.texture;
       crtMaterial.uniforms.uResolution.value.set(width * dpr, height * dpr);
     };
@@ -273,21 +334,60 @@ export default function RetroCanvas({
 
       const time = currentTime * 0.001;
 
-      // Update 2D Canvas Scene
+      // Update 2D Canvas Scene (Base HUD + Overlay)
       hudRenderer.render(width, height, time);
       hudTexture.needsUpdate = true;
+
+      // Update 3D CD Jewel Cases (Ausify-style 3D floating, multi-axis rocking & hover tilt)
+      const { cdSize, cd1CenterX, cd2CenterX, cdCenterY } = hudRenderer.cdLayout;
+      const overlayOpen = hudRenderer.activeOverlay !== null;
+      updateCdJewelCaseAnimation(dailyCd3D, {
+        time,
+        side: 'left',
+        centerX: cd1CenterX,
+        centerY: cdCenterY,
+        cdSize,
+        viewportW: width,
+        viewportH: height,
+        isHovered: !overlayOpen && hudRenderer.hoveredElement === 'dailyCd',
+        mouseX: pointerX,
+        mouseY: pointerY,
+        hasPointer,
+      });
+      updateCdJewelCaseAnimation(vibeCd3D, {
+        time,
+        side: 'right',
+        centerX: cd2CenterX,
+        centerY: cdCenterY,
+        cdSize,
+        viewportW: width,
+        viewportH: height,
+        isHovered: !overlayOpen && hudRenderer.hoveredElement === 'vibeCd',
+        mouseX: pointerX,
+        mouseY: pointerY,
+        hasPointer,
+      });
 
       // Update CRT shader uniforms
       crtMaterial.uniforms.uTime.value = time;
 
-      // Step 1: Render Scene to RenderTarget
+      // Step 1: Render Base HUD + 3D CDs + Active Overlay into RenderTarget
       renderer.setRenderTarget(renderTarget);
-      renderer.clear();
+      renderer.clear(true, true, true);
       renderer.render(mainScene, mainCamera);
+
+      renderer.clearDepth();
+      renderer.render(cdScene, cdCamera);
+
+      if (hudRenderer.overlayAnim > 0.01) {
+        overlayTexture.needsUpdate = true;
+        renderer.clearDepth();
+        renderer.render(overlayScene, mainCamera);
+      }
 
       // Step 2: Render CRT Shader Quad to Canvas
       renderer.setRenderTarget(null);
-      renderer.clear();
+      renderer.clear(true, true, true);
       renderer.render(postScene, postCamera);
     };
 
@@ -296,10 +396,21 @@ export default function RetroCanvas({
     return () => {
       cancelAnimationFrame(animationId);
       window.removeEventListener('mousemove', onPointerMove);
+      document.removeEventListener('mouseleave', onPointerLeave);
       window.removeEventListener('click', onClick);
       window.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
+      dailyCd3D.dispose();
+      vibeCd3D.dispose();
+      hudTexture.dispose();
+      overlayTexture.dispose();
+      hudQuad.geometry.dispose();
+      hudMaterial.dispose();
+      overlayQuad.geometry.dispose();
+      overlayMaterial.dispose();
+      postQuad.geometry.dispose();
+      crtMaterial.dispose();
       renderer.dispose();
       renderTarget.dispose();
     };

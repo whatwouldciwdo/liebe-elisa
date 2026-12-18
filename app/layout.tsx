@@ -67,6 +67,18 @@ export default function RootLayout({
           as="image"
           type="image/png"
         />
+        <link
+          rel="preload"
+          href="/cd-daily-cover.png"
+          as="image"
+          type="image/png"
+        />
+        <link
+          rel="preload"
+          href="/cd-vibe-cover.png"
+          as="image"
+          type="image/png"
+        />
       </head>
       <body className="w-full h-full h-[100dvh] overflow-hidden bg-black text-white">
         {children}

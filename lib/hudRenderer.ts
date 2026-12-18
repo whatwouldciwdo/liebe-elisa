@@ -365,6 +365,16 @@ export interface HudHitAreas {
 export class HudRenderer {
   public canvas: HTMLCanvasElement;
   public ctx: CanvasRenderingContext2D;
+  public overlayCanvas: HTMLCanvasElement;
+  public overlayCtx: CanvasRenderingContext2D;
+  public render2DCds = true;
+  public separateOverlayLayer = false;
+  public cdLayout = {
+    cdSize: 160,
+    cd1CenterX: 0,
+    cd2CenterX: 0,
+    cdCenterY: 0,
+  };
   public logoImage: HTMLImageElement | null = null;
   public dailyImage: HTMLImageElement | null = null;
   public vibeImage: HTMLImageElement | null = null;
@@ -430,6 +440,8 @@ export class HudRenderer {
   constructor() {
     this.canvas = document.createElement('canvas');
     this.ctx = this.canvas.getContext('2d')!;
+    this.overlayCanvas = document.createElement('canvas');
+    this.overlayCtx = this.overlayCanvas.getContext('2d')!;
     this.hitAreas = {
       logo: { x: 0, y: 0, w: 0, h: 0 },
       whatIsAusify: { x: 0, y: 0, w: 0, h: 0 },
@@ -532,13 +544,18 @@ export class HudRenderer {
     this.canvas.height = height * dpr;
     this.ctx.resetTransform();
     this.ctx.scale(dpr, dpr);
+
+    this.overlayCanvas.width = width * dpr;
+    this.overlayCanvas.height = height * dpr;
+    this.overlayCtx.resetTransform();
+    this.overlayCtx.scale(dpr, dpr);
   }
 
   render(width: number, height: number, time: number) {
     this.lastWidth = width;
     this.lastHeight = height;
 
-    const ctx = this.ctx;
+    let ctx = this.ctx;
     ctx.clearRect(0, 0, width, height);
 
     const isMobile = width < 768;
@@ -817,6 +834,13 @@ export class HudRenderer {
     const cd1X = centerX - spacing - cdSize / 2;
     const cd1Y = cdBaseY + float1;
 
+    this.cdLayout = {
+      cdSize,
+      cd1CenterX: centerX - spacing,
+      cd2CenterX: centerX + spacing,
+      cdCenterY: cdBaseY + cdSize / 2,
+    };
+
     this.hitAreas.dailyCd = {
       x: cd1X,
       y: cdBaseY - 4,
@@ -824,7 +848,7 @@ export class HudRenderer {
       h: cdSize + 44,
     };
 
-    if (this.assetsLoaded.daily && this.dailyImage) {
+    if (this.render2DCds && this.assetsLoaded.daily && this.dailyImage) {
       ctx.save();
       ctx.shadowBlur = 0;
       ctx.shadowColor = 'transparent';
@@ -860,7 +884,7 @@ export class HudRenderer {
       h: cdSize + 44,
     };
 
-    if (this.assetsLoaded.vibe && this.vibeImage) {
+    if (this.render2DCds && this.assetsLoaded.vibe && this.vibeImage) {
       ctx.save();
       ctx.shadowBlur = 0;
       ctx.shadowColor = 'transparent';
@@ -947,8 +971,13 @@ export class HudRenderer {
     ctx.fillText(statusText, curX, footerY);
 
     // ==========================================================
-    // 8. OVERLAYS: WHO MADE THIS?, PRIVACY, & STATUS (Bottom-Anchored, NO PINK SHADOW)
+    // 8. OVERLAYS: WHO MADE THIS?, PRIVACY, & STATUS
     // ==========================================================
+    if (this.separateOverlayLayer) {
+      this.overlayCtx.clearRect(0, 0, width, height);
+      ctx = this.overlayCtx;
+    }
+
     const targetAnim = this.activeOverlay !== null ? 1.0 : 0.0;
     this.overlayAnim += (targetAnim - this.overlayAnim) * 0.15;
 
