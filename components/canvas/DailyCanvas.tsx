@@ -24,24 +24,21 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
     if (!container || !canvas) return;
 
     const getViewportSize = () => {
-      const winW = typeof window !== 'undefined'
-        ? (window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth)
-        : 390;
-      const winH = typeof window !== 'undefined'
-        ? (window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight)
-        : 844;
-      const cW = container.clientWidth || winW;
-      const cH = container.clientHeight || winH;
+      const rect = container.getBoundingClientRect();
+      const cW = Math.round(rect.width || container.clientWidth);
+      const cH = Math.round(rect.height || container.clientHeight);
+      const winW = typeof window !== 'undefined' ? window.innerWidth : 390;
+      const winH = typeof window !== 'undefined' ? window.innerHeight : 844;
       return {
-        width: Math.min(cW, winW),
-        height: Math.min(cH, winH),
+        width: Math.max(1, cW || winW),
+        height: Math.max(1, cH || winH),
       };
     };
 
     const initialSize = getViewportSize();
     let width = initialSize.width;
     let height = initialSize.height;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     // 1. WebGL Renderer using canvas element
     const renderer = new THREE.WebGLRenderer({
@@ -50,8 +47,8 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
       preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
-    renderer.setSize(width, height);
     renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height, false);
 
     // 2. 2D Daily Canvas & Texture
     const dailyRenderer = new DailyRenderer();
@@ -61,9 +58,14 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
       else if (type === 'click') sound.playClick();
     };
 
-    const dailyTexture = new THREE.CanvasTexture(dailyRenderer.canvas);
-    dailyTexture.minFilter = THREE.LinearFilter;
-    dailyTexture.magFilter = THREE.LinearFilter;
+    const makeDailyTex = () => {
+      const tex = new THREE.CanvasTexture(dailyRenderer.canvas);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      return tex;
+    };
+    let dailyTexture = makeDailyTex();
 
     const mainScene = new THREE.Scene();
     mainScene.background = new THREE.Color(0x000000);
@@ -86,7 +88,9 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
     mainScene.add(mainQuad);
 
     // 3. Post-Processing Pipeline (FBO + CRT Shader Quad)
-    let renderTarget = new THREE.WebGLRenderTarget(width * dpr, height * dpr, {
+    const initRtW = Math.max(1, Math.floor(width * dpr));
+    const initRtH = Math.max(1, Math.floor(height * dpr));
+    const renderTarget = new THREE.WebGLRenderTarget(initRtW, initRtH, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
@@ -197,12 +201,21 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
     canvas.addEventListener('click', onClick);
     window.addEventListener('keydown', onKeyDown);
 
-    // 5. Resize Handler
-    const onResize = () => {
+    // 5. Resize Handler (rAF-throttled + WebGL2 texture & context-loss safe)
+    let contextLost = false;
+    let resizeDirty = false;
+    let disposed = false;
+
+    const applyPendingResize = () => {
+      resizeDirty = false;
+      if (disposed || contextLost) return;
       const size = getViewportSize();
-      if (!size.width || !size.height) return;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (size.width === width && size.height === height && nextDpr === dpr) return;
+
       width = size.width;
       height = size.height;
+      dpr = nextDpr;
 
       mainCamera.left = -width / 2;
       mainCamera.right = width / 2;
@@ -212,31 +225,52 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
 
       mainQuad.geometry.dispose();
       mainQuad.geometry = new THREE.PlaneGeometry(width, height);
-      dailyRenderer.resize(width, height, dpr);
 
-      renderer.setSize(width, height);
-      renderTarget.dispose();
-      renderTarget = new THREE.WebGLRenderTarget(width * dpr, height * dpr, {
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        format: THREE.RGBAFormat,
-      });
-      crtMaterial.uniforms.tDiffuse.value = renderTarget.texture;
-      crtMaterial.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      dailyRenderer.resize(width, height, dpr);
+      dailyTexture.dispose();
+      dailyTexture = makeDailyTex();
+      quadMat.map = dailyTexture;
+      quadMat.needsUpdate = true;
+
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(width, height, false);
+
+      const rtW = Math.max(1, Math.floor(width * dpr));
+      const rtH = Math.max(1, Math.floor(height * dpr));
+      renderTarget.setSize(rtW, rtH);
+      crtMaterial.uniforms.uResolution.value.set(rtW, rtH);
     };
 
-    window.addEventListener('resize', onResize);
-    window.visualViewport?.addEventListener('resize', onResize);
-    window.addEventListener('orientationchange', onResize);
-    const resizeObserver = new ResizeObserver(() => {
-      onResize();
-    });
+    const scheduleResize = () => {
+      resizeDirty = true;
+    };
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+    };
+
+    const onContextRestored = () => {
+      contextLost = false;
+      resizeDirty = true;
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+    window.addEventListener('resize', scheduleResize);
+    window.visualViewport?.addEventListener('resize', scheduleResize);
+    window.addEventListener('orientationchange', scheduleResize);
+    const resizeObserver = new ResizeObserver(scheduleResize);
     resizeObserver.observe(container);
 
     // 6. Animation Loop
-    let animationId: number;
+    let animationId = 0;
     const animate = (currentTime: number) => {
+      if (disposed) return;
       animationId = requestAnimationFrame(animate);
+
+      if (contextLost) return;
+      if (resizeDirty) applyPendingResize();
 
       const time = currentTime * 0.001;
 
@@ -261,17 +295,25 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
     animationId = requestAnimationFrame(animate);
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(animationId);
       resizeObserver.disconnect();
+      canvas.removeEventListener('webglcontextlost', onContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('click', onClick);
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', onResize);
-      window.visualViewport?.removeEventListener('resize', onResize);
-      window.removeEventListener('orientationchange', onResize);
+      window.removeEventListener('resize', scheduleResize);
+      window.visualViewport?.removeEventListener('resize', scheduleResize);
+      window.removeEventListener('orientationchange', scheduleResize);
 
+      dailyTexture.dispose();
+      mainQuad.geometry.dispose();
+      quadMat.dispose();
+      postQuad.geometry.dispose();
+      crtMaterial.dispose();
       renderer.dispose();
       renderTarget.dispose();
     };

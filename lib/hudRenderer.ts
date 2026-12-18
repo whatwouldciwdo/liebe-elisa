@@ -533,15 +533,20 @@ export class HudRenderer {
   }
 
   resize(width: number, height: number, dpr = 1) {
-    this.canvas.width = width * dpr;
-    this.canvas.height = height * dpr;
-    this.ctx.resetTransform();
-    this.ctx.scale(dpr, dpr);
+    const pixelW = Math.max(1, Math.floor(width * dpr));
+    const pixelH = Math.max(1, Math.floor(height * dpr));
+    const scaleX = pixelW / Math.max(1, width);
+    const scaleY = pixelH / Math.max(1, height);
 
-    this.overlayCanvas.width = width * dpr;
-    this.overlayCanvas.height = height * dpr;
+    this.canvas.width = pixelW;
+    this.canvas.height = pixelH;
+    this.ctx.resetTransform();
+    this.ctx.scale(scaleX, scaleY);
+
+    this.overlayCanvas.width = pixelW;
+    this.overlayCanvas.height = pixelH;
     this.overlayCtx.resetTransform();
-    this.overlayCtx.scale(dpr, dpr);
+    this.overlayCtx.scale(scaleX, scaleY);
   }
 
   render(width: number, height: number, time: number) {

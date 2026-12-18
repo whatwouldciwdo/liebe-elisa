@@ -946,6 +946,9 @@ export class PlaylistPlayerRenderer {
       this.hitAreas.playBox = { x: 0, y: 0, w: 0, h: 0 };
       this.hitAreas.nextBox = { x: 0, y: 0, w: 0, h: 0 };
       this.hitAreas.lyricsBox = { x: 0, y: 0, w: 0, h: 0 };
+      this.hitAreas.goToDashboard = { x: 0, y: 0, w: 0, h: 0 };
+
+      const emptyName = this.playlist.name === '123' ? '031' : this.playlist.name;
 
       hudCtx.save();
       hudCtx.font = `${isMobile ? 18 : 22}px "Merchant Copy Doublesize", monospace`;
@@ -954,34 +957,8 @@ export class PlaylistPlayerRenderer {
       hudCtx.textBaseline = 'middle';
       hudCtx.shadowColor = '#FF7FEC';
       hudCtx.shadowBlur = 8;
-      hudCtx.fillText(`(( PLAYLIST ${this.playlist.name} IS EMPTY ))`, centerX, height * 0.42);
-
-      hudCtx.font = `${isMobile ? 11 : 13}px "Merchant Copy", monospace`;
-      hudCtx.fillStyle = '#00f5d4';
-      hudCtx.shadowColor = '#00f5d4';
-      hudCtx.shadowBlur = 6;
-      hudCtx.fillText('UPLOAD AUDIO & SYNCED LRC LYRICS IN DASHBOARD', centerX, height * 0.48);
-
-      const btnW = isMobile ? 220 : 260;
-      const btnH = 38;
-      const btnX = centerX - btnW / 2;
-      const btnY = height * 0.54;
-      const isDashHover = this.hoveredElement === 'goToDashboard';
-
-      hudCtx.fillStyle = isDashHover ? '#00f5d4' : '#000000';
-      hudCtx.fillRect(btnX, btnY, btnW, btnH);
-      hudCtx.strokeStyle = '#00f5d4';
-      hudCtx.lineWidth = 1.5;
-      hudCtx.strokeRect(btnX, btnY, btnW, btnH);
-
-      hudCtx.fillStyle = isDashHover ? '#000000' : '#00f5d4';
-      hudCtx.font = 'bold 12px monospace';
-      hudCtx.textAlign = 'center';
-      hudCtx.textBaseline = 'middle';
-      hudCtx.fillText('[ ➕ OPEN DASHBOARD ]', centerX, btnY + btnH / 2);
+      hudCtx.fillText(`(( PLAYLIST ${emptyName} IS EMPTY ))`, centerX, height * 0.48);
       hudCtx.restore();
-
-      this.hitAreas.goToDashboard = { x: btnX, y: btnY, w: btnW, h: btnH };
     }
 
     // ==========================================================

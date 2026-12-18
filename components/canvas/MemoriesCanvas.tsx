@@ -31,8 +31,12 @@ export default function MemoriesCanvas() {
     fetchMemories().then(items => { if (active) { gallery.items = items; gallery.status = ''; } })
       .catch(() => { if (active) gallery.status = 'Memories unavailable — please try again later'; });
 
-    const texture = new THREE.CanvasTexture(gallery.canvas);
-    texture.minFilter = THREE.LinearFilter; texture.magFilter = THREE.LinearFilter;
+    const makeTex = () => {
+      const tex = new THREE.CanvasTexture(gallery.canvas);
+      tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+      return tex;
+    };
+    let texture = makeTex();
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const geometry = new THREE.PlaneGeometry(2, 2);
@@ -46,16 +50,29 @@ export default function MemoriesCanvas() {
     });
     crt.uniforms.tDiffuse.value = target.texture;
     postScene.add(new THREE.Mesh(geometry, crt));
-    const resize = () => {
+    let contextLost = false;
+    let resizeDirty = true;
+    const applyResize = () => {
+      resizeDirty = false;
+      if (contextLost) return;
       const { width, height } = canvas.getBoundingClientRect();
       if (!width || !height) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      gallery.resize(width, height, dpr); renderer.setPixelRatio(dpr); renderer.setSize(width, height, false);
-      target.setSize(Math.round(width * dpr), Math.round(height * dpr));
-      crt.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      gallery.resize(width, height, dpr);
+      texture.dispose(); texture = makeTex(); material.map = texture; material.needsUpdate = true;
+      renderer.setPixelRatio(dpr); renderer.setSize(width, height, false);
+      const rtW = Math.max(1, Math.round(width * dpr));
+      const rtH = Math.max(1, Math.round(height * dpr));
+      target.setSize(rtW, rtH);
+      crt.uniforms.uResolution.value.set(rtW, rtH);
     };
-    const observer = new ResizeObserver(resize); observer.observe(canvas); resize();
-    window.visualViewport?.addEventListener('resize', resize);
+    const scheduleResize = () => { resizeDirty = true; };
+    const onContextLost = (e: Event) => { e.preventDefault(); contextLost = true; };
+    const onContextRestored = () => { contextLost = false; resizeDirty = true; };
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+    const observer = new ResizeObserver(scheduleResize); observer.observe(canvas); applyResize();
+    window.visualViewport?.addEventListener('resize', scheduleResize);
     let pointer: { id: number; y: number; start: number; dragged: boolean } | null = null;
     const point = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect(); return { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -106,7 +123,11 @@ export default function MemoriesCanvas() {
     canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('keydown', key);
     let frame = 0;
     const animate = (now: number) => {
-      frame = requestAnimationFrame(animate); gallery.render(now); texture.needsUpdate = true;
+      if (!active) return;
+      frame = requestAnimationFrame(animate);
+      if (contextLost) return;
+      if (resizeDirty) applyResize();
+      gallery.render(now); texture.needsUpdate = true;
       crt.uniforms.uTime.value = gallery.reducedMotion ? 0 : now / 1000;
       renderer.setRenderTarget(target); renderer.render(scene, camera);
       renderer.setRenderTarget(null); renderer.render(postScene, camera);
@@ -114,7 +135,9 @@ export default function MemoriesCanvas() {
     frame = requestAnimationFrame(animate);
     return () => {
       active = false; cancelAnimationFrame(frame); observer.disconnect();
-      motion.removeEventListener('change', updateMotion); window.visualViewport?.removeEventListener('resize', resize);
+      canvas.removeEventListener('webglcontextlost', onContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
+      motion.removeEventListener('change', updateMotion); window.visualViewport?.removeEventListener('resize', scheduleResize);
       canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', cancel);
       canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('keydown', key);

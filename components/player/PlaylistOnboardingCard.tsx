@@ -11,6 +11,38 @@ interface PlaylistOnboardingCardProps {
   isMobile: boolean;
 }
 
+const HIDE_TODAY_STORAGE_KEY = 'liebe_hide_onboarding_date';
+
+function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function isOnboardingHiddenToday(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(HIDE_TODAY_STORAGE_KEY) === getTodayDateKey();
+  } catch {
+    return false;
+  }
+}
+
+export function setOnboardingHiddenToday(hidden: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (hidden) {
+      window.localStorage.setItem(HIDE_TODAY_STORAGE_KEY, getTodayDateKey());
+    } else {
+      window.localStorage.removeItem(HIDE_TODAY_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage quota/privacy restrictions
+  }
+}
+
 // Solid pixel heart coordinates on a 13x11 grid
 const SOLID_HEART_PIXELS: [number, number][] = (() => {
   const rows = [
@@ -174,6 +206,7 @@ export default function PlaylistOnboardingCard({
 }: PlaylistOnboardingCardProps) {
   const [step, setStep] = useState<1 | 2>(1);
   const [isExiting, setIsExiting] = useState(false);
+  const [dontShowToday, setDontShowToday] = useState(false);
   const pointerStartX = useRef<number | null>(null);
   const didSwipeRef = useRef(false);
 
@@ -181,6 +214,7 @@ export default function PlaylistOnboardingCard({
     if (isOpen) {
       setStep(1);
       setIsExiting(false);
+      setDontShowToday(isOnboardingHiddenToday());
     }
   }, [isOpen]);
 
@@ -210,7 +244,10 @@ export default function PlaylistOnboardingCard({
         e.preventDefault();
         e.stopPropagation();
         finishOnboarding();
-      } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') {
+      } else if (
+        (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') &&
+        document.activeElement?.tagName !== 'INPUT'
+      ) {
         e.preventDefault();
         e.stopPropagation();
         handleAdvance();
@@ -285,7 +322,7 @@ export default function PlaylistOnboardingCard({
       >
         <div
           className={`relative flex h-full w-full flex-col items-center justify-between overflow-hidden text-black shadow-[0_24px_65px_rgba(0,0,0,0.72)] ${
-            isCompact ? 'px-4 py-4' : 'px-5 py-6'
+            isCompact ? 'px-4 py-3.5' : 'px-5 py-5'
           }`}
           style={{ backgroundColor: '#d7fa02' }}
         >
@@ -430,10 +467,12 @@ export default function PlaylistOnboardingCard({
             </div>
           )}
 
-          {/* Bottom 2-Step Progress Indicator */}
+          {/* Bottom 2-Step Progress Indicator + Don't Show Today Checklist */}
           <div
             className="relative z-10 flex flex-col items-center gap-1.5"
             onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
           >
             <span
               className="text-[11px] font-semibold italic uppercase tracking-[0.12em] text-black"
@@ -476,6 +515,47 @@ export default function PlaylistOnboardingCard({
                 );
               })}
             </div>
+
+            <label className="mt-1 inline-flex items-center gap-2 px-2 py-0.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={dontShowToday}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  sound.playClick();
+                  setDontShowToday(checked);
+                  setOnboardingHiddenToday(checked);
+                }}
+                className="peer sr-only"
+              />
+              <span
+                aria-hidden="true"
+                className={`flex h-[14px] w-[14px] items-center justify-center rounded-[2px] border-[1.4px] border-black transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black ${
+                  dontShowToday ? 'bg-black text-[#d7fa02]' : 'bg-transparent text-transparent'
+                }`}
+              >
+                <svg
+                  viewBox="0 0 12 12"
+                  className="h-2.5 w-2.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="square"
+                  strokeLinejoin="miter"
+                >
+                  <polyline points="2,6.5 4.8,9.2 10,3" />
+                </svg>
+              </span>
+              <span
+                className="text-[10px] font-semibold uppercase tracking-[0.12em] text-black"
+                style={{
+                  fontFamily:
+                    'ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace',
+                }}
+              >
+                DON&apos;T SHOW TODAY
+              </span>
+            </label>
           </div>
         </div>
       </div>

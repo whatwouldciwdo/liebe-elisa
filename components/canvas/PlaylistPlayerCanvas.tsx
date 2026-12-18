@@ -12,7 +12,7 @@ import {
 import { sound } from '@/lib/audio';
 import SyncedLyricsModal from '@/components/modals/SyncedLyricsModal';
 import TrackInfoOverlay from '@/components/player/TrackInfoOverlay';
-import PlaylistOnboardingCard from '@/components/player/PlaylistOnboardingCard';
+import PlaylistOnboardingCard, { isOnboardingHiddenToday } from '@/components/player/PlaylistOnboardingCard';
 
 // Fine analog 35mm film grain shader for the playlist player backdrop
 // Zero horizontal jitter, zero chromatic aberration blur, zero harsh CRT scanlines
@@ -96,7 +96,7 @@ export default function PlaylistPlayerCanvas({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isLyricsModalOpen, setIsLyricsModalOpen] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(true);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
 
   const likedTracksRef = useRef(likedTracks);
@@ -147,9 +147,9 @@ export default function PlaylistPlayerCanvas({
     return { centerY, maxHeight };
   }, [overlayLayout]);
 
-  // Reset 2-step onboarding card whenever user enters a different playlist
+  // Show 2-step onboarding card when entering a playlist unless hidden for today
   useEffect(() => {
-    setShowOnboarding(true);
+    setShowOnboarding(!isOnboardingHiddenToday());
   }, [playlist.id]);
 
   // Sync liked tracks
@@ -228,17 +228,14 @@ export default function PlaylistPlayerCanvas({
     if (!container || !canvas) return;
 
     const getViewportSize = () => {
-      const winW = typeof window !== 'undefined'
-        ? (window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth)
-        : 390;
-      const winH = typeof window !== 'undefined'
-        ? (window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight)
-        : 844;
-      const cW = container.clientWidth || winW;
-      const cH = container.clientHeight || winH;
+      const rect = container.getBoundingClientRect();
+      const cW = Math.round(rect.width || container.clientWidth);
+      const cH = Math.round(rect.height || container.clientHeight);
+      const winW = typeof window !== 'undefined' ? window.innerWidth : 390;
+      const winH = typeof window !== 'undefined' ? window.innerHeight : 844;
       return {
-        width: Math.min(cW, winW),
-        height: Math.min(cH, winH),
+        width: Math.max(1, cW || winW),
+        height: Math.max(1, cH || winH),
       };
     };
 
@@ -246,7 +243,7 @@ export default function PlaylistPlayerCanvas({
     let width = initialSize.width;
     let height = initialSize.height;
     setViewport({ width, height });
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     // 1. WebGL Renderer
     const renderer = new THREE.WebGLRenderer({
@@ -255,8 +252,8 @@ export default function PlaylistPlayerCanvas({
       preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
-    renderer.setSize(width, height);
     renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
     // 2. 2D Player Canvas & Texture
@@ -272,10 +269,15 @@ export default function PlaylistPlayerCanvas({
       else if (type === 'chime') sound.playChime([523.25, 659.25, 783.99]);
     };
 
-    const playerTexture = new THREE.CanvasTexture(playerRenderer.canvas);
-    playerTexture.minFilter = THREE.LinearFilter;
-    playerTexture.magFilter = THREE.LinearFilter;
-    playerTexture.colorSpace = THREE.LinearSRGBColorSpace;
+    const makePlayerTex = () => {
+      const tex = new THREE.CanvasTexture(playerRenderer.canvas);
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.colorSpace = THREE.LinearSRGBColorSpace;
+      return tex;
+    };
+    let playerTexture = makePlayerTex();
 
     const mainScene = new THREE.Scene();
     mainScene.background = new THREE.Color(0x000000);
@@ -298,7 +300,9 @@ export default function PlaylistPlayerCanvas({
     mainScene.add(mainQuad);
 
     // 3. Analog Film Grain Post-Processing Shader
-    let renderTarget = new THREE.WebGLRenderTarget(Math.floor(width * dpr), Math.floor(height * dpr), {
+    const initRtW = Math.max(1, Math.floor(width * dpr));
+    const initRtH = Math.max(1, Math.floor(height * dpr));
+    const renderTarget = new THREE.WebGLRenderTarget(initRtW, initRtH, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
@@ -313,17 +317,21 @@ export default function PlaylistPlayerCanvas({
       uniforms: THREE.UniformsUtils.clone(PlayerFilmGrainShader.uniforms),
     });
     grainMaterial.uniforms.tDiffuse.value = renderTarget.texture;
-    grainMaterial.uniforms.uResolution.value.set(Math.floor(width * dpr), Math.floor(height * dpr));
+    grainMaterial.uniforms.uResolution.value.set(initRtW, initRtH);
 
     const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), grainMaterial);
     postScene.add(postQuad);
 
     // 3b. Crisp 1:1 Pixel-Mapped HUD Scene (Renders header, buttons & bottom bar with zero blur)
-    const hudTexture = new THREE.CanvasTexture(playerRenderer.hudCanvas);
-    hudTexture.generateMipmaps = false;
-    hudTexture.minFilter = THREE.NearestFilter;
-    hudTexture.magFilter = THREE.NearestFilter;
-    hudTexture.colorSpace = THREE.LinearSRGBColorSpace;
+    const makeHudTex = () => {
+      const tex = new THREE.CanvasTexture(playerRenderer.hudCanvas);
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.NearestFilter;
+      tex.colorSpace = THREE.LinearSRGBColorSpace;
+      return tex;
+    };
+    let hudTexture = makeHudTex();
 
     const hudScene = new THREE.Scene();
     const hudQuadMat = new THREE.MeshBasicMaterial({
@@ -456,19 +464,37 @@ export default function PlaylistPlayerCanvas({
     canvas.addEventListener('click', onClick);
     window.addEventListener('keydown', onKeyDown);
 
-    // 5. Resize Handler
-    const handleResize = () => {
-      if (!container || !canvas) return;
+    // 5. Resize Handler (rAF-throttled + WebGL2 texture & context-loss safe)
+    let contextLost = false;
+    let resizeDirty = false;
+    let disposed = false;
+
+    const applyPendingResize = () => {
+      resizeDirty = false;
+      if (disposed || contextLost || !container || !canvas) return;
       const size = getViewportSize();
-      if (!size.width || !size.height) return;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (size.width === width && size.height === height && nextDpr === dpr) return;
+
       width = size.width;
       height = size.height;
+      dpr = nextDpr;
       setViewport({ width, height });
 
-      renderer.setSize(width, height);
       renderer.setPixelRatio(dpr);
+      renderer.setSize(width, height, false);
 
       playerRenderer.resize(width, height, dpr);
+
+      playerTexture.dispose();
+      playerTexture = makePlayerTex();
+      quadMat.map = playerTexture;
+      quadMat.needsUpdate = true;
+
+      hudTexture.dispose();
+      hudTexture = makeHudTex();
+      hudQuadMat.map = hudTexture;
+      hudQuadMat.needsUpdate = true;
 
       mainCamera.left = -width / 2;
       mainCamera.right = width / 2;
@@ -482,25 +508,45 @@ export default function PlaylistPlayerCanvas({
       hudQuad.geometry.dispose();
       hudQuad.geometry = new THREE.PlaneGeometry(width, height);
 
-      renderTarget.dispose();
-      renderTarget = new THREE.WebGLRenderTarget(Math.floor(width * dpr), Math.floor(height * dpr), {
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        format: THREE.RGBAFormat,
-      });
-      grainMaterial.uniforms.tDiffuse.value = renderTarget.texture;
-      grainMaterial.uniforms.uResolution.value.set(Math.floor(width * dpr), Math.floor(height * dpr));
+      const rtW = Math.max(1, Math.floor(width * dpr));
+      const rtH = Math.max(1, Math.floor(height * dpr));
+      renderTarget.setSize(rtW, rtH);
+      grainMaterial.uniforms.uResolution.value.set(rtW, rtH);
     };
 
-    window.addEventListener('resize', handleResize);
-    window.visualViewport?.addEventListener('resize', handleResize);
-    window.addEventListener('orientationchange', handleResize);
+    const scheduleResize = () => {
+      resizeDirty = true;
+    };
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+    };
+
+    const onContextRestored = () => {
+      contextLost = false;
+      resizeDirty = true;
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+    window.addEventListener('resize', scheduleResize);
+    window.visualViewport?.addEventListener('resize', scheduleResize);
+    window.addEventListener('orientationchange', scheduleResize);
+    const resizeObserver = new ResizeObserver(scheduleResize);
+    resizeObserver.observe(container);
 
     // 6. Animation Loop
-    let animationFrameId: number;
-    let startTime = performance.now();
+    let animationFrameId = 0;
+    const startTime = performance.now();
 
     const animate = () => {
+      if (disposed) return;
+      animationFrameId = requestAnimationFrame(animate);
+
+      if (contextLost) return;
+      if (resizeDirty) applyPendingResize();
+
       const now = performance.now();
       const time = (now - startTime) / 1000;
 
@@ -529,22 +575,24 @@ export default function PlaylistPlayerCanvas({
       renderer.autoClear = false;
       renderer.render(hudScene, mainCamera);
       renderer.autoClear = true;
-
-      animationFrameId = requestAnimationFrame(animate);
     };
 
-    animate();
+    animationFrameId = requestAnimationFrame(animate);
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(animationFrameId);
+      resizeObserver.disconnect();
+      canvas.removeEventListener('webglcontextlost', onContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('click', onClick);
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', handleResize);
-      window.visualViewport?.removeEventListener('resize', handleResize);
-      window.removeEventListener('orientationchange', handleResize);
+      window.removeEventListener('resize', scheduleResize);
+      window.visualViewport?.removeEventListener('resize', scheduleResize);
+      window.removeEventListener('orientationchange', scheduleResize);
 
       renderTarget.dispose();
       grainMaterial.dispose();

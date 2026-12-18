@@ -18,6 +18,14 @@ interface RetroCanvasProps {
   onOpenStatus: () => void;
 }
 
+function createCanvasTexture(sourceCanvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(sourceCanvas);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
 export default function RetroCanvas({
   onOpenLetter,
   onOpenVibe,
@@ -31,40 +39,57 @@ export default function RetroCanvas({
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  // Keep latest callbacks in a ref so parent state changes never tear down WebGL
+  const callbacksRef = useRef({
+    onOpenLetter,
+    onOpenVibe,
+    onOpenAbout,
+    onOpenVideo,
+    onOpenWho,
+    onOpenPrivacy,
+    onOpenStatus,
+  });
+  callbacksRef.current = {
+    onOpenLetter,
+    onOpenVibe,
+    onOpenAbout,
+    onOpenVideo,
+    onOpenWho,
+    onOpenPrivacy,
+    onOpenStatus,
+  };
+
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
     if (!container || !canvas) return;
 
     const getViewportSize = () => {
-      const winW = typeof window !== 'undefined'
-        ? (window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth)
-        : 390;
-      const winH = typeof window !== 'undefined'
-        ? (window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight)
-        : 844;
-      const cW = container.clientWidth || winW;
-      const cH = container.clientHeight || winH;
+      const rect = container.getBoundingClientRect();
+      const cW = Math.round(rect.width || container.clientWidth);
+      const cH = Math.round(rect.height || container.clientHeight);
+      const winW = typeof window !== 'undefined' ? window.innerWidth : 390;
+      const winH = typeof window !== 'undefined' ? window.innerHeight : 844;
       return {
-        width: Math.min(cW, winW),
-        height: Math.min(cH, winH),
+        width: Math.max(1, cW || winW),
+        height: Math.max(1, cH || winH),
       };
     };
 
     const initialSize = getViewportSize();
     let width = initialSize.width;
     let height = initialSize.height;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    // 1. WebGL Renderer with preserveDrawingBuffer enabled (for native "Save image as...")
+    // 1. WebGL Renderer (updateStyle=false lets CSS w-full h-full size the canvas cleanly)
     const renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
-    renderer.setSize(width, height);
     renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height, false);
     renderer.autoClear = false;
 
     // 2. 2D HUD Canvas & Overlay Canvas (3D CDs render between HUD base and overlays!)
@@ -73,13 +98,8 @@ export default function RetroCanvas({
     hudRenderer.separateOverlayLayer = true;
     hudRenderer.resize(width, height, dpr);
 
-    const hudTexture = new THREE.CanvasTexture(hudRenderer.canvas);
-    hudTexture.minFilter = THREE.LinearFilter;
-    hudTexture.magFilter = THREE.LinearFilter;
-
-    const overlayTexture = new THREE.CanvasTexture(hudRenderer.overlayCanvas);
-    overlayTexture.minFilter = THREE.LinearFilter;
-    overlayTexture.magFilter = THREE.LinearFilter;
+    let hudTexture = createCanvasTexture(hudRenderer.canvas);
+    let overlayTexture = createCanvasTexture(hudRenderer.overlayCanvas);
 
     const mainScene = new THREE.Scene();
     mainScene.background = new THREE.Color(0x000000);
@@ -137,16 +157,14 @@ export default function RetroCanvas({
     cdScene.add(dailyCd3D.group);
     cdScene.add(vibeCd3D.group);
 
-    // 3. Post-Processing Pipeline (FBO + CRT Shader Quad)
-    const createRenderTarget = (w: number, h: number) =>
-      new THREE.WebGLRenderTarget(w * dpr, h * dpr, {
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        format: THREE.RGBAFormat,
-        samples: 4,
-      });
-
-    let renderTarget = createRenderTarget(width, height);
+    // 3. Post-Processing Pipeline (Single resizable FBO + CRT Shader Quad)
+    const rtW = Math.max(1, Math.floor(width * dpr));
+    const rtH = Math.max(1, Math.floor(height * dpr));
+    const renderTarget = new THREE.WebGLRenderTarget(rtW, rtH, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+    });
 
     const postScene = new THREE.Scene();
     const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -157,12 +175,12 @@ export default function RetroCanvas({
       uniforms: THREE.UniformsUtils.clone(CrtShader.uniforms),
     });
     crtMaterial.uniforms.tDiffuse.value = renderTarget.texture;
-    crtMaterial.uniforms.uResolution.value.set(width * dpr, height * dpr);
+    crtMaterial.uniforms.uResolution.value.set(rtW, rtH);
 
     const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), crtMaterial);
     postScene.add(postQuad);
 
-    // 4. Mouse Interaction
+    // 4. Pointer Interaction
     let lastHit: string | null = null;
     let pointerX = width / 2;
     let pointerY = height / 2;
@@ -224,11 +242,9 @@ export default function RetroCanvas({
           return;
         }
         if (hit === 'creditCard' || hit === 'privacyCard' || hit === 'statusCard') {
-          // Clicked inside card background, do not close
           return;
         }
 
-        // Check dynamic link from creditConfig
         const dynamicUrl = hudRenderer.getLinkUrl(hit);
         if (dynamicUrl) {
           window.open(dynamicUrl, '_blank');
@@ -246,16 +262,17 @@ export default function RetroCanvas({
         if (hit === 'logo') {
           sound.playGlitch();
           router.push('/');
-        }
-        else if (hit === 'aboutBtn') onOpenAbout();
-        else if (hit === 'dailyCd') {
+        } else if (hit === 'aboutBtn') {
+          callbacksRef.current.onOpenAbout();
+        } else if (hit === 'dailyCd') {
           sound.playChime();
           router.push('/daily');
         } else if (hit === 'vibeCd') {
           sound.playChime([587.33, 739.99, 880.0, 1174.66]);
           router.push('/memories');
-        } else if (hit === 'watchVideo') onOpenVideo();
-        else if (hit === 'whoMadeThis') {
+        } else if (hit === 'watchVideo') {
+          callbacksRef.current.onOpenVideo();
+        } else if (hit === 'whoMadeThis') {
           hudRenderer.showCreditOverlay();
         } else if (hit === 'privacy') {
           hudRenderer.showPrivacyOverlay();
@@ -273,12 +290,22 @@ export default function RetroCanvas({
     document.addEventListener('mouseleave', onPointerLeave);
     window.addEventListener('click', onClick);
 
-    // 5. Resize handler
-    const onResize = () => {
+    // 5. WebGL Context Loss Recovery & rAF-throttled Resize Handler
+    let contextLost = false;
+    let resizeDirty = false;
+    let disposed = false;
+
+    const applyPendingResize = () => {
+      resizeDirty = false;
+      if (disposed || contextLost) return;
+
       const size = getViewportSize();
-      if (!size.width || !size.height) return;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (size.width === width && size.height === height && nextDpr === dpr) return;
+
       width = size.width;
       height = size.height;
+      dpr = nextDpr;
 
       mainCamera.left = -width / 2;
       mainCamera.right = width / 2;
@@ -290,28 +317,66 @@ export default function RetroCanvas({
       hudQuad.geometry = new THREE.PlaneGeometry(width, height);
       overlayQuad.geometry.dispose();
       overlayQuad.geometry = new THREE.PlaneGeometry(width, height);
+
+      // Resize 2D canvases and recreate CanvasTextures so WebGL2 texStorage2D never mismatches
       hudRenderer.resize(width, height, dpr);
+
+      hudTexture.dispose();
+      hudTexture = createCanvasTexture(hudRenderer.canvas);
+      hudMaterial.map = hudTexture;
+      hudMaterial.needsUpdate = true;
+
+      overlayTexture.dispose();
+      overlayTexture = createCanvasTexture(hudRenderer.overlayCanvas);
+      overlayMaterial.map = overlayTexture;
+      overlayMaterial.needsUpdate = true;
 
       cdCamera.aspect = width / Math.max(1, height);
       cdCamera.position.z = calcCdCameraZ(height);
       cdCamera.updateProjectionMatrix();
 
-      renderer.setSize(width, height);
-      renderTarget.dispose();
-      renderTarget = createRenderTarget(width, height);
-      crtMaterial.uniforms.tDiffuse.value = renderTarget.texture;
-      crtMaterial.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(width, height, false);
+
+      const nextRtW = Math.max(1, Math.floor(width * dpr));
+      const nextRtH = Math.max(1, Math.floor(height * dpr));
+      renderTarget.setSize(nextRtW, nextRtH);
+      crtMaterial.uniforms.uResolution.value.set(nextRtW, nextRtH);
     };
 
-    window.addEventListener('resize', onResize);
-    window.visualViewport?.addEventListener('resize', onResize);
-    window.addEventListener('orientationchange', onResize);
+    const scheduleResize = () => {
+      resizeDirty = true;
+    };
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+    };
+
+    const onContextRestored = () => {
+      contextLost = false;
+      resizeDirty = true;
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+    window.addEventListener('resize', scheduleResize);
+    window.visualViewport?.addEventListener('resize', scheduleResize);
+    window.addEventListener('orientationchange', scheduleResize);
+    const resizeObserver = new ResizeObserver(scheduleResize);
+    resizeObserver.observe(container);
 
     // 6. Render Loop
-    let animationId: number;
+    let animationId = 0;
 
     const animate = (currentTime: number) => {
+      if (disposed) return;
       animationId = requestAnimationFrame(animate);
+
+      if (contextLost) return;
+      if (resizeDirty) {
+        applyPendingResize();
+      }
 
       const time = currentTime * 0.001;
 
@@ -375,13 +440,17 @@ export default function RetroCanvas({
     animationId = requestAnimationFrame(animate);
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(animationId);
+      resizeObserver.disconnect();
+      canvas.removeEventListener('webglcontextlost', onContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
       window.removeEventListener('mousemove', onPointerMove);
       document.removeEventListener('mouseleave', onPointerLeave);
       window.removeEventListener('click', onClick);
-      window.removeEventListener('resize', onResize);
-      window.visualViewport?.removeEventListener('resize', onResize);
-      window.removeEventListener('orientationchange', onResize);
+      window.removeEventListener('resize', scheduleResize);
+      window.visualViewport?.removeEventListener('resize', scheduleResize);
+      window.removeEventListener('orientationchange', scheduleResize);
       dailyCd3D.dispose();
       vibeCd3D.dispose();
       hudTexture.dispose();
@@ -392,18 +461,10 @@ export default function RetroCanvas({
       overlayMaterial.dispose();
       postQuad.geometry.dispose();
       crtMaterial.dispose();
-      renderer.dispose();
       renderTarget.dispose();
+      renderer.dispose();
     };
-  }, [
-    onOpenLetter,
-    onOpenVibe,
-    onOpenAbout,
-    onOpenVideo,
-    onOpenWho,
-    onOpenPrivacy,
-    onOpenStatus,
-  ]);
+  }, [router]);
 
   return (
     <div ref={containerRef} className="fixed inset-0 w-full h-full overflow-hidden select-none bg-black">
