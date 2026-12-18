@@ -515,88 +515,9 @@ export default function MyLikesDrawer({
           </span>
         </div>
 
-        {/* 6 Streaming Platform Boxes (3x2 Grid) with Gambar 2 Hover Effect */}
-        <div className="grid grid-cols-3 gap-2 p-3 text-black flex-1 items-center">
-          {/* 1. Amazon Music */}
-          <a
-            href={`https://music.amazon.com/search/${encodeURIComponent(
-              `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onMouseEnter={() => {
-              setHoveredPlatform('amazon');
-              sound.playHover();
-            }}
-            onMouseLeave={() => setHoveredPlatform(null)}
-            onClick={() => sound.playClick()}
-            className={`h-14 sm:h-16 border-[1.5px] border-black rounded flex flex-col items-center justify-center p-1 transition-all duration-150 cursor-pointer ${
-              hoveredPlatform === 'amazon' ? 'bg-black text-[#2ee68b]' : 'bg-transparent text-black'
-            }`}
-            title="Amazon Music"
-          >
-            <span className="font-bold text-[11px] tracking-tight leading-none">
-              amazon<span className="font-light">music</span>
-            </span>
-            <svg className="w-8 h-2 mt-1" viewBox="0 0 40 10" fill="none">
-              <path d="M2 3C12 9 28 9 38 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              <path d="M35 1L38 3L35 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          </a>
-
-          {/* 2. Apple Music */}
-          <a
-            href={`https://music.apple.com/search?term=${encodeURIComponent(
-              `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onMouseEnter={() => {
-              setHoveredPlatform('apple');
-              sound.playHover();
-            }}
-            onMouseLeave={() => setHoveredPlatform(null)}
-            onClick={() => sound.playClick()}
-            className={`h-14 sm:h-16 border-[1.5px] border-black rounded flex items-center justify-center p-1 transition-all duration-150 cursor-pointer ${
-              hoveredPlatform === 'apple' ? 'bg-black text-[#2ee68b]' : 'bg-transparent text-black'
-            }`}
-            title="Apple Music"
-          >
-            <div
-              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center transition-colors ${
-                hoveredPlatform === 'apple' ? 'bg-[#2ee68b] text-black' : 'bg-black text-[#2ee68b]'
-              }`}
-            >
-              <svg className="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
-                <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
-              </svg>
-            </div>
-          </a>
-
-          {/* 3. Qobuz */}
-          <a
-            href={`https://www.qobuz.com/search?q=${encodeURIComponent(
-              `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onMouseEnter={() => {
-              setHoveredPlatform('qobuz');
-              sound.playHover();
-            }}
-            onMouseLeave={() => setHoveredPlatform(null)}
-            onClick={() => sound.playClick()}
-            className={`h-14 sm:h-16 border-[1.5px] border-black rounded flex items-center justify-center p-1 transition-all duration-150 cursor-pointer ${
-              hoveredPlatform === 'qobuz' ? 'bg-black text-[#2ee68b]' : 'bg-transparent text-black'
-            }`}
-            title="Qobuz"
-          >
-            <span className="font-bold text-sm sm:text-base tracking-tighter lowercase">
-              qobuz
-            </span>
-          </a>
-
-          {/* 4. Spotify */}
+        {/* 3 Streaming Platform Boxes (Spotify, YouTube Music, Apple Music) */}
+        <div className="grid grid-cols-3 gap-2.5 p-3.5 text-black flex-1 items-center">
+          {/* 1. Spotify */}
           <a
             href={`https://open.spotify.com/search/${encodeURIComponent(
               `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
@@ -609,52 +530,23 @@ export default function MyLikesDrawer({
             }}
             onMouseLeave={() => setHoveredPlatform(null)}
             onClick={() => sound.playClick()}
-            className={`h-14 sm:h-16 border-[1.5px] border-black rounded flex items-center justify-center p-1 transition-all duration-150 cursor-pointer ${
+            className={`h-16 sm:h-20 border-[1.5px] border-black rounded flex items-center justify-center p-1 transition-all duration-150 cursor-pointer ${
               hoveredPlatform === 'spotify' ? 'bg-black text-[#2ee68b]' : 'bg-transparent text-black'
             }`}
             title="Spotify"
           >
             <div
-              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors ${
                 hoveredPlatform === 'spotify' ? 'bg-[#2ee68b] text-black' : 'bg-black text-[#2ee68b]'
               }`}
             >
-              <svg className="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
                 <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424c-.18.295-.563.387-.857.207-2.35-1.435-5.308-1.76-8.793-.963-.335.077-.67-.133-.746-.468-.077-.334.132-.67.467-.746 3.808-.87 7.076-.502 9.722 1.113.294.18.386.562.207.857zm1.224-2.72c-.226.367-.707.482-1.074.256-2.69-1.653-6.79-2.132-9.97-1.167-.413.125-.85-.11-.975-.523-.125-.413.11-.85.523-.975 3.633-1.102 8.146-.568 11.24 1.335.367.226.482.707.256 1.074zm.105-2.835C14.692 8.95 9.375 8.775 6.297 9.71c-.493.15-1.016-.13-1.166-.623-.15-.493.13-1.016.623-1.166 3.532-1.072 9.404-.866 13.115 1.338.445.264.59.838.327 1.282-.264.444-.838.59-1.282.328z" />
               </svg>
             </div>
           </a>
 
-          {/* 5. Tidal */}
-          <a
-            href={`https://tidal.com/search?q=${encodeURIComponent(
-              `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onMouseEnter={() => {
-              setHoveredPlatform('tidal');
-              sound.playHover();
-            }}
-            onMouseLeave={() => setHoveredPlatform(null)}
-            onClick={() => sound.playClick()}
-            className={`h-14 sm:h-16 border-[1.5px] border-black rounded flex flex-col items-center justify-center p-1 transition-all duration-150 cursor-pointer ${
-              hoveredPlatform === 'tidal' ? 'bg-black text-[#2ee68b]' : 'bg-transparent text-black'
-            }`}
-            title="Tidal"
-          >
-            <div className="flex items-center gap-0.5 mb-1">
-              <div className="w-1.5 h-1.5 bg-current rotate-45" />
-              <div className="w-1.5 h-1.5 bg-current rotate-45" />
-              <div className="w-1.5 h-1.5 bg-current rotate-45" />
-              <div className="w-1.5 h-1.5 bg-current rotate-45" />
-            </div>
-            <span className="font-bold text-[9px] sm:text-[10px] tracking-[0.18em]">
-              T I D A L
-            </span>
-          </a>
-
-          {/* 6. YouTube Music */}
+          {/* 2. YouTube Music */}
           <a
             href={`https://music.youtube.com/search?q=${encodeURIComponent(
               `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
@@ -667,18 +559,47 @@ export default function MyLikesDrawer({
             }}
             onMouseLeave={() => setHoveredPlatform(null)}
             onClick={() => sound.playClick()}
-            className={`h-14 sm:h-16 border-[1.5px] border-black rounded flex items-center justify-center p-1 transition-all duration-150 cursor-pointer ${
+            className={`h-16 sm:h-20 border-[1.5px] border-black rounded flex items-center justify-center p-1 transition-all duration-150 cursor-pointer ${
               hoveredPlatform === 'ytmusic' ? 'bg-black text-[#2ee68b]' : 'bg-transparent text-black'
             }`}
             title="YouTube Music"
           >
             <div
-              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors ${
                 hoveredPlatform === 'ytmusic' ? 'bg-[#2ee68b] text-black' : 'bg-black text-[#2ee68b]'
               }`}
             >
-              <svg className="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-2-12.5v9l6-4.5-6-4.5z" />
+              </svg>
+            </div>
+          </a>
+
+          {/* 3. Apple Music */}
+          <a
+            href={`https://music.apple.com/search?term=${encodeURIComponent(
+              `${activeTrack?.name || ''} ${activeTrack?.artist?.name || ''}`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onMouseEnter={() => {
+              setHoveredPlatform('apple');
+              sound.playHover();
+            }}
+            onMouseLeave={() => setHoveredPlatform(null)}
+            onClick={() => sound.playClick()}
+            className={`h-16 sm:h-20 border-[1.5px] border-black rounded flex items-center justify-center p-1 transition-all duration-150 cursor-pointer ${
+              hoveredPlatform === 'apple' ? 'bg-black text-[#2ee68b]' : 'bg-transparent text-black'
+            }`}
+            title="Apple Music"
+          >
+            <div
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center transition-colors ${
+                hoveredPlatform === 'apple' ? 'bg-[#2ee68b] text-black' : 'bg-black text-[#2ee68b]'
+              }`}
+            >
+              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
               </svg>
             </div>
           </a>

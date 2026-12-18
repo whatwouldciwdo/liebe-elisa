@@ -15,51 +15,6 @@ function StreamingIconSvg({ id, isMobile }: { id: string; isMobile: boolean }) {
   const scale = isMobile ? 0.88 : 1;
 
   switch (id) {
-    case 'amazon-music': {
-      const w = Math.round(31 * scale);
-      const h = Math.round(18 * scale);
-      return (
-        <svg
-          width={w}
-          height={h}
-          viewBox="0 0 64 36"
-          fill="none"
-          aria-hidden="true"
-          className="block overflow-visible"
-        >
-          {/* Crisp geometric "music" wordmark */}
-          <text
-            x="32"
-            y="19.5"
-            textAnchor="middle"
-            fill="currentColor"
-            fontFamily="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
-            fontWeight="600"
-            fontSize="18.5"
-            letterSpacing="-0.3"
-          >
-            music
-          </text>
-          {/* Amazon smile arc */}
-          <path
-            d="M12 25.5C21.5 31.6 36.5 31.8 48.2 26.0"
-            stroke="currentColor"
-            strokeWidth="2.0"
-            strokeLinecap="round"
-            fill="none"
-          />
-          <path
-            d="M44.5 24.4L50.0 25.1L47.9 29.8"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </svg>
-      );
-    }
-
     case 'apple-music': {
       const s = Math.round(21 * scale);
       return (
@@ -83,34 +38,6 @@ function StreamingIconSvg({ id, isMobile }: { id: string; isMobile: boolean }) {
             fill="currentColor"
             mask="url(#apple-music-cutout)"
           />
-        </svg>
-      );
-    }
-
-    case 'qobuz': {
-      const w = Math.round(31 * scale);
-      const h = Math.round(13 * scale);
-      return (
-        <svg
-          width={w}
-          height={h}
-          viewBox="0 0 68 24"
-          fill="none"
-          aria-hidden="true"
-          className="block overflow-visible"
-        >
-          <text
-            x="34"
-            y="16.5"
-            textAnchor="middle"
-            fill="currentColor"
-            fontFamily="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
-            fontWeight="600"
-            fontSize="17.5"
-            letterSpacing="0.3"
-          >
-            qobuz
-          </text>
         </svg>
       );
     }
@@ -143,20 +70,6 @@ function StreamingIconSvg({ id, isMobile }: { id: string; isMobile: boolean }) {
             </mask>
           </defs>
           <circle cx="12" cy="12" r="10.5" fill="currentColor" mask="url(#spotify-cutout)" />
-        </svg>
-      );
-    }
-
-    case 'tidal': {
-      const w = Math.round(25 * scale);
-      const h = Math.round(17 * scale);
-      return (
-        <svg width={w} height={h} viewBox="0 0 36 24" fill="none" aria-hidden="true" className="block">
-          {/* 4-diamond Tidal T mark */}
-          <polygon points="6,1 11.5,6.5 6,12 0.5,6.5" fill="currentColor" />
-          <polygon points="18,1 23.5,6.5 18,12 12.5,6.5" fill="currentColor" />
-          <polygon points="30,1 35.5,6.5 30,12 24.5,6.5" fill="currentColor" />
-          <polygon points="18,12.5 23.5,18 18,23.5 12.5,18" fill="currentColor" />
         </svg>
       );
     }
@@ -227,7 +140,7 @@ export default function TrackInfoOverlay({
         {track.artist.name}
       </div>
 
-      {/* 6 Razor-Sharp Vector Streaming Service Icons */}
+      {/* 3 Razor-Sharp Vector Streaming Service Icons */}
       {showStreamIcons && (
         <div
           className="pointer-events-auto flex items-center justify-center"

@@ -43,12 +43,9 @@ export interface PlayerHitAreas {
 }
 
 export const STREAMING_SERVICES = [
-  { id: 'amazon-music', name: 'Amazon', icon: '/gl/images/player/trackinfo/amazon-music.png', url: 'https://music.amazon.com.au/search/' },
-  { id: 'apple-music', name: 'Apple Music', icon: '/gl/images/player/trackinfo/apple-music.png', url: 'https://music.apple.com/au/search?term=' },
-  { id: 'qobuz', name: 'Qobuz', icon: '/gl/images/player/trackinfo/qobuz.png', url: 'https://www.qobuz.com/au-en/search/tracks/' },
   { id: 'spotify', name: 'Spotify', icon: '/gl/images/player/trackinfo/spotify.png', url: 'https://open.spotify.com/search/' },
-  { id: 'tidal', name: 'Tidal', icon: '/gl/images/player/trackinfo/tidal.png', url: 'https://tidal.com/search?q=' },
   { id: 'youtube-music', name: 'YouTube Music', icon: '/gl/images/player/trackinfo/youtube-music.png', url: 'https://music.youtube.com/search?q=' },
+  { id: 'apple-music', name: 'Apple Music', icon: '/gl/images/player/trackinfo/apple-music.png', url: 'https://music.apple.com/search?term=' },
 ];
 
 export const DAILY_LETTER_MAP: Record<string, number> = {
