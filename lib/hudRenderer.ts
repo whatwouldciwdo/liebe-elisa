@@ -632,20 +632,103 @@ export class HudRenderer {
     this.hitAreas.whatIsAusify = { x: 0, y: 0, w: 0, h: 0 };
 
     // ==========================================================
-    // 4. MAIN HEADLINE (Slender, Crisp, Elegant Instrument Serif)
+    // 4-6. HERO LAYOUT (Headline + Sparkle Subtitle + Two CDs)
     // ==========================================================
-    const headlineY = isMobile
-      ? Math.max(logoY + logoH + (height < 600 ? 15 : 22), Math.round(height * 0.13))
-      : Math.max(110, height / 2 - 240);
-
-    const fontSize = isMobile ? (height < 600 ? 22 : Math.min(width * 0.065, 30)) : 56;
-    const lineHeight = fontSize * 1.15;
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
+    const footerYEst = height - (isMobile ? 24 : 32);
+    const bottomBtnYEst = footerYEst - (isMobile ? 46 : 56);
     const line1 = this.headlineConfig.line1;
     const line2 = this.headlineConfig.line2;
+    const headlineLinesCount = (line1 ? 1 : 0) + (line2 ? 1 : 0);
+
+    let fontSize: number;
+    let lineHeight: number;
+    let headlineY: number;
+    let listenNowY: number;
+    let cdSize: number;
+    let spacing: number;
+    let cdBaseY: number;
+    let cdLabelFontSize: number;
+
+    if (isMobile) {
+      const topSafe = logoY + logoH + 16;
+      const bottomSafe = bottomBtnYEst - 18;
+      const availH = Math.max(260, bottomSafe - topSafe);
+
+      // Headline size with automatic fit to viewport width
+      fontSize = height < 620 ? 24 : Math.min(width * 0.082, 34);
+      const maxHeadlineW = width - 28;
+      ctx.save();
+      if (line1) {
+        ctx.font = `400 ${fontSize}px "Instrument Serif", Georgia, serif`;
+        const w1 = ctx.measureText(line1).width;
+        if (w1 > maxHeadlineW) fontSize = Math.max(19, Math.floor(fontSize * (maxHeadlineW / w1)));
+      }
+      if (line2) {
+        ctx.font = `italic 400 ${fontSize}px "Instrument Serif", Georgia, serif`;
+        const w2 = ctx.measureText(line2).width;
+        if (w2 > maxHeadlineW) fontSize = Math.max(19, Math.floor(fontSize * (maxHeadlineW / w2)));
+      }
+      ctx.restore();
+
+      lineHeight = fontSize * 1.15;
+      const headlineBlockH = headlineLinesCount > 1 ? fontSize + lineHeight : fontSize;
+
+      // Generous breathing gaps matching Ausify mobile reference
+      const gapHeadlineToSub = Math.max(22, Math.min(44, Math.round(availH * 0.072)));
+      const gapSubToCd = Math.max(20, Math.min(40, Math.round(availH * 0.062)));
+      const labelSpace = 34;
+
+      // Horizontal CD spacing with clean gap between the two cases & labels
+      const cdGap = Math.max(18, Math.round(width * 0.06));
+      const cdSideMargin = Math.max(16, Math.round(width * 0.055));
+      const maxCdFromW = Math.floor((width - cdSideMargin * 2 - cdGap) / 2);
+      const maxCdFromH = Math.max(
+        85,
+        Math.floor(availH - headlineBlockH - gapHeadlineToSub - gapSubToCd - labelSpace - 16)
+      );
+      cdSize = Math.min(maxCdFromW, 170, maxCdFromH);
+      spacing = cdSize / 2 + cdGap / 2;
+
+      // Vertically center the entire hero block optically between header & bottom controls
+      const totalHeroH = headlineBlockH + gapHeadlineToSub + gapSubToCd + cdSize + labelSpace;
+      const heroTop = Math.max(topSafe, Math.round(topSafe + (availH - totalHeroH) * 0.46));
+
+      headlineY = heroTop + fontSize * 0.5;
+      listenNowY = heroTop + headlineBlockH + gapHeadlineToSub;
+      cdBaseY = listenNowY + gapSubToCd;
+
+      // Scale CD label font so "EXPLORE PLAYLIST" and "EXPLORE MEMORIES" never touch
+      cdLabelFontSize = 11.5;
+      const maxLabelW = cdSize + cdGap * 0.35;
+      ctx.save();
+      ctx.font = `bold ${cdLabelFontSize}px "Merchant Copy", "Courier New", monospace`;
+      ctx.letterSpacing = '0.6px';
+      const wL1 = ctx.measureText(this.headlineConfig.dailyCdLabel || 'CHOOSE A LETTER').width;
+      const wL2 = ctx.measureText(this.headlineConfig.vibeCdLabel || 'CHOOSE A VIBE').width;
+      const maxMeasuredLabel = Math.max(wL1, wL2);
+      if (maxMeasuredLabel > maxLabelW) {
+        cdLabelFontSize = Math.max(9.5, Number((cdLabelFontSize * (maxLabelW / maxMeasuredLabel)).toFixed(1)));
+      }
+      ctx.restore();
+    } else {
+      fontSize = 56;
+      lineHeight = fontSize * 1.15;
+      headlineY = Math.max(110, height / 2 - 240);
+      listenNowY = headlineY + lineHeight * Math.max(1, headlineLinesCount) + 14;
+
+      const availCdH = bottomBtnYEst - (listenNowY + 16) - 46;
+      const maxCdFromH = Math.max(120, Math.floor(availCdH));
+      cdSize = Math.min(width * 0.22, 260, maxCdFromH);
+      spacing = Math.max(cdSize * 0.75, 175);
+      cdBaseY = Math.max(listenNowY + 35, height / 2 - cdSize * 0.45);
+      cdLabelFontSize = 15;
+    }
+
+    // ==========================================================
+    // 4. MAIN HEADLINE (Slender, Crisp, Elegant Instrument Serif)
+    // ==========================================================
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
     ctx.save();
     ctx.shadowBlur = 0;
@@ -665,11 +748,11 @@ export class HudRenderer {
     // ==========================================================
     // 5. "LISTEN NOW" / "START THE JOURNEY" + Blinking Sparkles
     // ==========================================================
-    const headlineLinesCount = (line1 ? 1 : 0) + (line2 ? 1 : 0);
-    const listenNowY = headlineY + lineHeight * Math.max(1, headlineLinesCount) + (height < 600 ? 10 : 14);
     ctx.save();
-    ctx.font = 'bold 13px "Merchant Copy", "Courier New", monospace';
-    ctx.letterSpacing = '3px';
+    ctx.font = isMobile
+      ? 'bold 11.5px "Merchant Copy", "Courier New", monospace'
+      : 'bold 13px "Merchant Copy", "Courier New", monospace';
+    ctx.letterSpacing = isMobile ? '2px' : '3px';
     ctx.fillStyle = '#ff7fec';
     ctx.strokeStyle = '#ff7fec';
     ctx.shadowColor = '#ff7fec';
@@ -679,8 +762,8 @@ export class HudRenderer {
 
     // Animated blinking/twinkling Ausify sparkles flanking left & right
     const halfListenW = ctx.measureText(listenNowText).width / 2;
-    const availSideW = Math.max(28, (width - halfListenW * 2) / 2 - (isMobile ? 8 : 20));
-    const sparkleScale = Math.min(1.0, Math.max(0.55, availSideW / 94));
+    const availSideW = Math.max(28, (width - halfListenW * 2) / 2 - (isMobile ? 10 : 20));
+    const sparkleScale = Math.min(isMobile ? 0.88 : 1.0, Math.max(0.55, availSideW / 94));
     const sparkleFrameIdx = Math.floor(time * 2.8) % SPARKLE_FRAMES.length;
     const sparkleFrame = SPARKLE_FRAMES[sparkleFrameIdx];
 
@@ -712,19 +795,6 @@ export class HudRenderer {
     // ==========================================================
     // 6. TWO OFFICIAL CD JEWEL CASES & LABELS
     // ==========================================================
-    const footerYEst = height - (isMobile ? 24 : 32);
-    const bottomBtnYEst = footerYEst - (isMobile ? 46 : 56);
-    const availCdH = bottomBtnYEst - (listenNowY + 16) - (isMobile ? 32 : 46);
-    const maxCdFromH = Math.max(isMobile ? 75 : 120, Math.floor(availCdH));
-
-    const cdSize = isMobile
-      ? Math.min(width * 0.40, 180, maxCdFromH)
-      : Math.min(width * 0.22, 260, maxCdFromH);
-    const spacing = isMobile ? cdSize * 0.55 : Math.max(cdSize * 0.75, 175);
-    const cdBaseY = isMobile
-      ? Math.max(listenNowY + 20, Math.min(listenNowY + 30, (bottomBtnYEst - 24 + listenNowY) / 2 - cdSize / 2))
-      : Math.max(listenNowY + 35, height / 2 - cdSize * 0.45);
-
     const floatSpeed = 0.9;
     const float1 = Math.sin(time * floatSpeed) * 4;
     const float2 = Math.sin(time * floatSpeed + Math.PI) * 4;
@@ -768,8 +838,8 @@ export class HudRenderer {
     const label1Y = cd1Y + cdSize + 22;
 
     ctx.save();
-    ctx.font = 'bold 15px "Merchant Copy", "Courier New", monospace';
-    ctx.letterSpacing = '1px';
+    ctx.font = `bold ${cdLabelFontSize}px "Merchant Copy", "Courier New", monospace`;
+    ctx.letterSpacing = isMobile ? '0.6px' : '1px';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isDailyHovered ? '#ffffff' : '#ff7fec';
@@ -804,8 +874,8 @@ export class HudRenderer {
     const label2Y = cd2Y + cdSize + 22;
 
     ctx.save();
-    ctx.font = 'bold 15px "Merchant Copy", "Courier New", monospace';
-    ctx.letterSpacing = '1px';
+    ctx.font = `bold ${cdLabelFontSize}px "Merchant Copy", "Courier New", monospace`;
+    ctx.letterSpacing = isMobile ? '0.6px' : '1px';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isVibeHovered ? '#ffffff' : '#ff7fec';
