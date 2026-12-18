@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { sound } from '@/lib/audio';
 import PeelSticker from './PeelSticker';
+import FlowerPhysicsPile from './FlowerPhysicsPile';
 
 // =========================================================================
 // EDITABLE CONTENT CONFIG (Elisa Birthday & 1st Anniversary — edit anytime!)
@@ -1054,7 +1055,7 @@ export default function AboutPageClient() {
         {/* --------------------------------------------------------------- */}
         {/* SECTION 4: CREDITS + DOUBLE-BORDER 2026 PILL + HAIRLINE TABLE   */}
         {/* --------------------------------------------------------------- */}
-        <section className="mx-auto w-full max-w-[1360px] px-6 pt-16 pb-36 sm:px-10 md:pt-24 md:pb-48">
+        <section className="mx-auto w-full max-w-[1360px] px-6 pt-16 pb-10 sm:px-10 md:pt-24 md:pb-16">
           <ScrollReveal>
             <h2
               className="text-center font-normal uppercase text-white"
@@ -1157,6 +1158,11 @@ export default function AboutPageClient() {
             </div>
           </ScrollReveal>
         </section>
+
+        {/* --------------------------------------------------------------- */}
+        {/* FOOTER: INTERACTIVE 2D PHYSICS FLOWER BOUQUET PILE              */}
+        {/* --------------------------------------------------------------- */}
+        <FlowerPhysicsPile />
       </main>
     </div>
   );
