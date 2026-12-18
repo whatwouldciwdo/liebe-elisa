@@ -819,9 +819,9 @@ export class HudRenderer {
 
     this.hitAreas.dailyCd = {
       x: cd1X,
-      y: cd1Y,
+      y: cdBaseY - 4,
       w: cdSize,
-      h: cdSize + 40,
+      h: cdSize + 44,
     };
 
     if (this.assetsLoaded.daily && this.dailyImage) {
@@ -835,7 +835,7 @@ export class HudRenderer {
     }
 
     const label1CenterX = cd1X + cdSize / 2;
-    const label1Y = cd1Y + cdSize + 22;
+    const label1Y = cdBaseY + cdSize + 24;
 
     ctx.save();
     ctx.font = `bold ${cdLabelFontSize}px "Merchant Copy", "Courier New", monospace`;
@@ -855,9 +855,9 @@ export class HudRenderer {
 
     this.hitAreas.vibeCd = {
       x: cd2X,
-      y: cd2Y,
+      y: cdBaseY - 4,
       w: cdSize,
-      h: cdSize + 40,
+      h: cdSize + 44,
     };
 
     if (this.assetsLoaded.vibe && this.vibeImage) {
@@ -871,7 +871,7 @@ export class HudRenderer {
     }
 
     const label2CenterX = cd2X + cdSize / 2;
-    const label2Y = cd2Y + cdSize + 22;
+    const label2Y = cdBaseY + cdSize + 24;
 
     ctx.save();
     ctx.font = `bold ${cdLabelFontSize}px "Merchant Copy", "Courier New", monospace`;
