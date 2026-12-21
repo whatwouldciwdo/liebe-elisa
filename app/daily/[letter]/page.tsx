@@ -10,22 +10,14 @@ import HowToDefyModal from '@/components/modals/HowToDefyModal';
 import MyLikesDrawer from '@/components/modals/MyLikesDrawer';
 import LetterSelectorModal from '@/components/modals/LetterSelectorModal';
 import InfoModal from '@/components/modals/InfoModal';
+import DiscLoader from '@/components/ui/DiscLoader';
 
 // Load PlaylistPlayerCanvas client-side only (WebGL requires window/document)
 const PlaylistPlayerCanvas = dynamic(
   () => import('@/components/canvas/PlaylistPlayerCanvas'),
   {
     ssr: false,
-    loading: () => (
-      <div className="fixed inset-0 flex flex-col items-center justify-center bg-black text-[#FF7FEC] font-mono select-none">
-        <div className="text-xl md:text-2xl font-bold tracking-widest animate-pulse">
-          (( LOADING PLAYLIST ))
-        </div>
-        <div className="mt-3 text-xs text-[#00f5d4] tracking-wider">
-          INITIALIZING CD DISCS & CRT SHADER...
-        </div>
-      </div>
-    ),
+    loading: () => <DiscLoader lead="Spinning the" accent="disc." label="LOADING PLAYLIST" />,
   }
 );
 

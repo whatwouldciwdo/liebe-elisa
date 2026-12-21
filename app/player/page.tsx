@@ -6,20 +6,12 @@ import LetterModal from '@/components/modals/LetterModal';
 import VibeModal from '@/components/modals/VibeModal';
 import VideoModal from '@/components/modals/VideoModal';
 import InfoModal from '@/components/modals/InfoModal';
+import DiscLoader from '@/components/ui/DiscLoader';
 
 // Load RetroCanvas client-side only (WebGL requires window and document)
 const RetroCanvas = dynamic(() => import('@/components/canvas/RetroCanvas'), {
   ssr: false,
-  loading: () => (
-    <div className="fixed inset-0 flex flex-col items-center justify-center bg-black text-[#ff4bb6] font-mono select-none">
-      <div className="relative text-xl md:text-2xl font-bold tracking-widest animate-pulse">
-        (( LOADING PAGE ))
-      </div>
-      <div className="mt-3 text-xs text-[#00f5d4] tracking-wider">
-        INITIALIZING CRT WEBGL ENGINE...
-      </div>
-    </div>
-  ),
+  loading: () => <DiscLoader lead="Tuning the" accent="player." label="OPENING DECK" />,
 });
 
 export default function PlayerHubPage() {

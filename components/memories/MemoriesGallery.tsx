@@ -1,10 +1,11 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import DiscLoader from '@/components/ui/DiscLoader';
 
 const MemoriesCanvas = dynamic(() => import('@/components/canvas/MemoriesCanvas'), {
   ssr: false,
-  loading: () => <div className="fixed inset-0 grid place-items-center bg-black text-[#FF7FEC]">(( LOADING MEMORIES ))</div>,
+  loading: () => <DiscLoader lead="Gathering our" accent="memories." label="OPENING GALLERY" />,
 });
 
 export default function MemoriesGallery() {
