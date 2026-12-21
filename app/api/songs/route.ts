@@ -17,10 +17,12 @@ export async function GET(request: NextRequest) {
     const result =
       playlistKey && playlistKey !== 'ALL'
         ? await query(
-            'SELECT * FROM public.songs WHERE playlist_key = $1 ORDER BY created_at DESC',
+            'SELECT * FROM public.songs WHERE playlist_key = $1 ORDER BY sort_order ASC NULLS FIRST, created_at DESC',
             [playlistKey]
           )
-        : await query('SELECT * FROM public.songs ORDER BY created_at DESC');
+        : await query(
+            'SELECT * FROM public.songs ORDER BY sort_order ASC NULLS FIRST, created_at DESC'
+          );
 
     return NextResponse.json(
       { data: result.rows },

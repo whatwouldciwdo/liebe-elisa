@@ -11,6 +11,7 @@ import {
   updateSong,
   fetchSongs,
   deleteSong,
+  reorderSongs,
 } from '@/lib/supabase';
 import { DAILY_LETTER_MAP } from '@/lib/playlistPlayerRenderer';
 import { sound } from '@/lib/audio';
@@ -33,6 +34,9 @@ import {
   Volume2,
   Clock,
   Sparkles,
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
 } from 'lucide-react';
 
 const PLAYLIST_LETTERS = [
@@ -68,6 +72,11 @@ export default function DashboardPage() {
   const [duplicateTargets, setDuplicateTargets] = useState<string[]>([]);
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [libraryNotice, setLibraryNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+
+  // Drag-and-drop & move-button reordering state (per playlist)
+  const [draggedSongId, setDraggedSongId] = useState<string | null>(null);
+  const [dragOverSongId, setDragOverSongId] = useState<string | null>(null);
+  const [isSavingOrder, setIsSavingOrder] = useState(false);
 
   // Add Song Form State
   const [title, setTitle] = useState('');
@@ -531,6 +540,69 @@ export default function DashboardPage() {
       (s.album && s.album.toLowerCase().includes(searchQuery.toLowerCase()));
     return matchQuery;
   });
+
+  const canReorder =
+    libraryFilter !== 'ALL' && searchQuery.trim() === '' && filteredSongs.length > 1;
+
+  const persistSongOrder = async (nextList: DbSong[], prevList: DbSong[]) => {
+    const withOrder = nextList.map((s, idx) => ({ ...s, sort_order: idx }));
+    setSongs(withOrder);
+    setIsSavingOrder(true);
+    setLibraryNotice(null);
+
+    const res = await reorderSongs(
+      libraryFilter,
+      withOrder.map((s) => s.id)
+    );
+
+    setIsSavingOrder(false);
+    if (!res.success) {
+      setSongs(prevList);
+      setLibraryNotice({
+        text: `Failed to save order: ${res.error || 'Unknown error.'}`,
+        type: 'error',
+      });
+      return;
+    }
+
+    sound.playChime([523.25, 659.25]);
+    setLibraryNotice({
+      text: `✓ Order saved for Playlist ${formatPlaylistLabel(libraryFilter)}!`,
+      type: 'success',
+    });
+  };
+
+  const handleMoveSong = (index: number, delta: -1 | 1) => {
+    if (!canReorder || isSavingOrder) return;
+    const target = index + delta;
+    if (target < 0 || target >= songs.length) return;
+    sound.playClick();
+    const prevList = songs;
+    const nextList = [...songs];
+    const [moved] = nextList.splice(index, 1);
+    nextList.splice(target, 0, moved);
+    void persistSongOrder(nextList, prevList);
+  };
+
+  const handleDropSong = (targetSongId: string) => {
+    if (!canReorder || isSavingOrder || !draggedSongId || draggedSongId === targetSongId) {
+      setDraggedSongId(null);
+      setDragOverSongId(null);
+      return;
+    }
+    const fromIdx = songs.findIndex((s) => s.id === draggedSongId);
+    const toIdx = songs.findIndex((s) => s.id === targetSongId);
+    setDraggedSongId(null);
+    setDragOverSongId(null);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+
+    sound.playClick();
+    const prevList = songs;
+    const nextList = [...songs];
+    const [moved] = nextList.splice(fromIdx, 1);
+    nextList.splice(toIdx, 0, moved);
+    void persistSongOrder(nextList, prevList);
+  };
 
   return (
     <div className="dashboard min-h-dvh bg-black text-[#FF7FEC] font-mono selection:bg-[#FF7FEC] selection:text-black relative">
@@ -1119,15 +1191,72 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {filteredSongs.map((song) => {
+                {/* Reorder helper bar */}
+                {filteredSongs.length > 1 && (
+                  <div className="border border-dashed border-[#00f5d4]/40 bg-[#00f5d4]/[0.04] px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[#00f5d4]">
+                      {canReorder
+                        ? 'Drag cards or use ↑ ↓ buttons to rearrange Playlist ' + formatPlaylistLabel(libraryFilter) + '. Track #1 plays first.'
+                        : 'Select a specific playlist (and clear search) to rearrange track order.'}
+                    </span>
+                    {isSavingOrder && (
+                      <span className="text-[#FF7FEC] animate-pulse tracking-wider">
+                        SAVING ORDER...
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {filteredSongs.map((song, idx) => {
                   const isPlaying = playingSongId === song.id;
+                  const isDragging = draggedSongId === song.id;
+                  const isDragOver = dragOverSongId === song.id && draggedSongId !== song.id;
                   return (
                     <div
                       key={song.id}
-                      className="border border-[#FF7FEC] p-3 md:p-4 bg-black flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-[#00f5d4] transition-colors"
+                      draggable={canReorder && !isSavingOrder}
+                      onDragStart={(e) => {
+                        if (!canReorder || isSavingOrder) return;
+                        setDraggedSongId(song.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', song.id);
+                      }}
+                      onDragOver={(e) => {
+                        if (!canReorder || isSavingOrder || !draggedSongId) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverSongId !== song.id) setDragOverSongId(song.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverSongId === song.id) setDragOverSongId(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropSong(song.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedSongId(null);
+                        setDragOverSongId(null);
+                      }}
+                      className={`border p-3 md:p-4 bg-black flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
+                        isDragOver
+                          ? 'border-dashed border-[#00f5d4] bg-[#00f5d4]/10'
+                          : isDragging
+                          ? 'border-[#d7fa02] opacity-50'
+                          : 'border-[#FF7FEC] hover:border-[#00f5d4]'
+                      } ${canReorder && !isSavingOrder ? 'cursor-grab active:cursor-grabbing' : ''}`}
                     >
                       {/* Song Info & Cover */}
-                      <div className="min-w-0 flex items-center gap-4">
+                      <div className="min-w-0 flex items-center gap-3 md:gap-4">
+                        {canReorder && (
+                          <div className="flex flex-col items-center gap-1 shrink-0 select-none">
+                            <span className="text-[10px] font-bold text-[#00f5d4] leading-none">
+                              #{idx + 1}
+                            </span>
+                            <GripVertical className="w-4 h-4 text-[#FF7FEC]/70" aria-hidden="true" />
+                          </div>
+                        )}
+
                         {/* Cover Image */}
                         <div className="w-14 h-14 border border-[#FF7FEC] bg-neutral-900 shrink-0 relative overflow-hidden">
                           {song.artwork_url ? (
@@ -1168,6 +1297,31 @@ export default function DashboardPage() {
 
                       {/* Controls & Actions */}
                       <div className="flex flex-wrap items-center gap-2 self-end md:self-center md:shrink-0">
+                        {canReorder && (
+                          <div className="flex items-center gap-1 mr-1">
+                            <button
+                              type="button"
+                              onClick={() => handleMoveSong(idx, -1)}
+                              disabled={idx === 0 || isSavingOrder}
+                              className="p-1.5 text-xs border border-[#00f5d4]/70 text-[#00f5d4] hover:bg-[#00f5d4] hover:text-black disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                              title="Move Up"
+                              aria-label={`Move ${song.title} up`}
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveSong(idx, 1)}
+                              disabled={idx === filteredSongs.length - 1 || isSavingOrder}
+                              className="p-1.5 text-xs border border-[#00f5d4]/70 text-[#00f5d4] hover:bg-[#00f5d4] hover:text-black disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                              title="Move Down"
+                              aria-label={`Move ${song.title} down`}
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+
                         {/* Audio Play/Pause Button */}
                         <button
                           onClick={() => handleTogglePlay(song)}

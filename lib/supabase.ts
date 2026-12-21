@@ -16,6 +16,7 @@ export interface DbSong {
     youtube?: string;
     [key: string]: string | undefined;
   };
+  sort_order?: number | null;
 }
 
 // Kept for backward compatibility; live status is checked via /api/health/db.
@@ -157,6 +158,35 @@ export async function updateSong(
     return { data: result.data as DbSong };
   } catch (err) {
     return { error: err instanceof Error ? err.message : 'Network error updating song.' };
+  }
+}
+
+/**
+ * Save custom track ordering for a single playlist via PUT /api/songs/reorder
+ */
+export async function reorderSongs(
+  playlistKey: string,
+  orderedIds: string[]
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const response = await fetch('/api/songs/reorder', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playlist_key: playlistKey,
+        ordered_ids: orderedIds,
+      }),
+    });
+    const result = await response.json().catch(() => ({ error: 'Failed to reorder songs.' }));
+    if (!response.ok) {
+      return { success: false, error: result.error || 'Failed to reorder songs.' };
+    }
+    return { success: true };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Network error reordering songs.',
+    };
   }
 }
 

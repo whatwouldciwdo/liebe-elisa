@@ -112,11 +112,18 @@ CREATE TABLE IF NOT EXISTS public.songs (
   audio_url TEXT NOT NULL,
   artwork_url TEXT NOT NULL DEFAULT '',
   lyrics TEXT NOT NULL DEFAULT '',
-  links JSONB NOT NULL DEFAULT '{}'::jsonb
+  links JSONB NOT NULL DEFAULT '{}'::jsonb,
+  sort_order INTEGER
 );
+
+ALTER TABLE public.songs
+  ADD COLUMN IF NOT EXISTS sort_order INTEGER;
 
 CREATE INDEX IF NOT EXISTS songs_playlist_created_idx
   ON public.songs (playlist_key, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS songs_playlist_sort_idx
+  ON public.songs (playlist_key, sort_order ASC NULLS FIRST, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.memories (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
