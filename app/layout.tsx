@@ -63,7 +63,7 @@ export default function RootLayout({
         />
         <link
           rel="preload"
-          href="/sticker-031-slime.png"
+          href="/sticker-031-pink.png"
           as="image"
           type="image/png"
         />

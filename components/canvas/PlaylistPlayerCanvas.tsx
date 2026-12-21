@@ -298,8 +298,33 @@ export default function PlaylistPlayerCanvas({
         globalAudio.next();
       }
     });
+    globalAudio.setTrackNavHandlers(
+      () => {
+        const r = rendererInstanceRef.current;
+        if (globalAudio.getSnapshot().currentTime > 3) {
+          globalAudio.seek(0);
+          return;
+        }
+        if (r) {
+          autoplayNextRef.current = globalAudio.getSnapshot().isPlaying;
+          r.prevTrack();
+        } else {
+          globalAudio.prev();
+        }
+      },
+      () => {
+        const r = rendererInstanceRef.current;
+        if (r) {
+          autoplayNextRef.current = globalAudio.getSnapshot().isPlaying;
+          r.nextTrack();
+        } else {
+          globalAudio.next();
+        }
+      }
+    );
     return () => {
       globalAudio.setEndedHandler(null);
+      globalAudio.setTrackNavHandlers(null, null);
       // Nothing was ever played: release the preloaded source so no mini player appears
       if (!globalAudio.getSnapshot().hasPlayed) globalAudio.stop();
     };

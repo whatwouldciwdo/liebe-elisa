@@ -90,7 +90,7 @@ export interface HeadlineConfig {
   aboutBtn?: string;      // Tombol pojok kanan atas: 'WHO MADE THIS?'
   dailyCdLabel?: string;  // Label bawah CD Kiri: 'EXPLORE PLAYLIST'
   vibeCdLabel?: string;   // Label bawah CD Kanan: 'EXPLORE MEMORIES'
-  watchVideo?: string;    // Tombol video bawah: '📼  WATCH #031 VIDEO'
+  watchVideo?: string;    // Tombol video bawah: 'WATCH #031 VIDEO'
 }
 
 export const DEFAULT_HEADLINE_CONFIG: HeadlineConfig = {
@@ -100,7 +100,7 @@ export const DEFAULT_HEADLINE_CONFIG: HeadlineConfig = {
   aboutBtn: 'WHO MADE THIS?',
   dailyCdLabel: 'EXPLORE PLAYLIST',
   vibeCdLabel: 'EXPLORE MEMORIES',
-  watchVideo: '📼  WATCH #031 VIDEO',
+  watchVideo: 'WATCH #031 VIDEO',
 };
 
 type SparkleGlyph = 'starFilled' | 'starHollow' | 'asterisk' | 'splitCross' | 'plus' | 'dot' | 'tinyDot';
@@ -913,30 +913,59 @@ export class HudRenderer {
     // 7. BOTTOM CONTROLS & FOOTER
     // ==========================================================
     const footerY = height - (isMobile ? 24 : 32) - this.bottomInset;
-    const bottomBtnY = footerY - (isMobile ? 46 : 56);
-    const btnW = isMobile ? 220 : 260;
-    const btnH = 34;
+    const isVideoHovered = this.hoveredElement === 'watchVideo';
+    const rawVideoLabel = (this.headlineConfig.watchVideo || 'WATCH #031 VIDEO')
+      .replace(/📼\s*/g, '')
+      .trim();
+
+    // Crisp pill-shaped WATCH #031 VIDEO button matching the /daily PLAY LIST pill
+    const btnH = isMobile ? 38 : 40;
+    const bottomBtnY = footerY - (isMobile ? 52 : 60);
+    const iconSize = isMobile ? 9 : 10;
+    const iconTextGap = 10;
+
+    ctx.save();
+    ctx.font = `bold ${isMobile ? 12 : 13}px "Merchant Copy", "Courier New", monospace`;
+    ctx.letterSpacing = '1.4px';
+    const labelW = ctx.measureText(rawVideoLabel).width;
+    const contentW = iconSize + iconTextGap + labelW;
+    const btnPadX = isMobile ? 24 : 28;
+    const btnW = Math.min(width - 40, Math.max(isMobile ? 196 : 224, Math.ceil(contentW + btnPadX * 2)));
     const btnX = centerX - btnW / 2;
+    const btnR = btnH / 2;
+    const btnCY = bottomBtnY + btnH / 2;
 
     this.hitAreas.watchVideo = { x: btnX, y: bottomBtnY, w: btnW, h: btnH };
 
-    const isVideoHovered = this.hoveredElement === 'watchVideo';
+    // Rounded pill path
+    ctx.beginPath();
+    ctx.moveTo(btnX + btnR, bottomBtnY);
+    ctx.lineTo(btnX + btnW - btnR, bottomBtnY);
+    ctx.arc(btnX + btnW - btnR, btnCY, btnR, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(btnX + btnR, bottomBtnY + btnH);
+    ctx.arc(btnX + btnR, btnCY, btnR, Math.PI / 2, (Math.PI * 3) / 2);
+    ctx.closePath();
 
-    ctx.save();
-    ctx.strokeStyle = '#00f5d4';
+    ctx.fillStyle = isVideoHovered ? '#FF7FEC' : '#000000';
+    ctx.fill();
+    ctx.strokeStyle = '#FF7FEC';
     ctx.lineWidth = 1.5;
-    ctx.shadowColor = '#00f5d4';
-    ctx.shadowBlur = isVideoHovered ? 10 : 4;
-    ctx.fillStyle = isVideoHovered ? 'rgba(0, 245, 212, 0.25)' : 'rgba(0, 0, 0, 0.75)';
-    ctx.strokeRect(btnX, bottomBtnY, btnW, btnH);
-    ctx.fillRect(btnX, bottomBtnY, btnW, btnH);
+    ctx.stroke();
 
-    ctx.shadowBlur = isVideoHovered ? 5 : 1.5;
-    ctx.font = 'bold 12px "Courier New", monospace';
-    ctx.textAlign = 'center';
+    // Centered play triangle + crisp label
+    const startX = centerX - contentW / 2;
+    ctx.beginPath();
+    ctx.moveTo(startX, btnCY - iconSize * 0.52);
+    ctx.lineTo(startX + iconSize, btnCY);
+    ctx.lineTo(startX, btnCY + iconSize * 0.52);
+    ctx.closePath();
+    ctx.fillStyle = isVideoHovered ? '#000000' : '#FF7FEC';
+    ctx.fill();
+
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isVideoHovered ? '#ffffff' : '#00f5d4';
-    ctx.fillText(this.headlineConfig.watchVideo || '📼  WATCH #031 VIDEO', centerX, bottomBtnY + btnH / 2);
+    ctx.fillStyle = isVideoHovered ? '#000000' : '#FFFFFF';
+    ctx.fillText(rawVideoLabel, startX + iconSize + iconTextGap, btnCY + 0.5);
     ctx.restore();
 
     // Footer Links: PRIVACY  ●  STATUS

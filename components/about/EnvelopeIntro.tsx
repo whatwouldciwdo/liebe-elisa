@@ -172,7 +172,7 @@ function clamp(val: number, min: number, max: number): number {
 export default function EnvelopeIntro({
   isOpen,
   onFinish,
-  stickerSrc = '/sticker-031-slime.png',
+  stickerSrc = '/sticker-031-pink.png',
   recipient = 'Elisa',
   sender = 'Zuppy',
 }: EnvelopeIntroProps) {
@@ -622,7 +622,7 @@ export default function EnvelopeIntro({
             'transform 540ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease-out 140ms',
         }}
       >
-        {/* Base #031 Slime Sticker shifted specifically to vibrant pink (#FF7FEC) */}
+        {/* Base #031 Pink Sticker (#FF7FEC) */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={stickerSrc}
@@ -631,9 +631,6 @@ export default function EnvelopeIntro({
           height={376}
           draggable={false}
           className="block h-full w-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.28)]"
-          style={{
-            filter: 'hue-rotate(262deg) saturate(1.42) brightness(0.97)',
-          }}
         />
 
         {/* Masked Pink Iridescent Holographic Foil Sheen */}

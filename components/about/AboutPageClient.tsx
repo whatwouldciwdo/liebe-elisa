@@ -21,7 +21,7 @@ export interface CreditPartner {
 
 export const ABOUT_PAGE_CONFIG = {
   brandTag: '#031',
-  brandStickerSrc: '/sticker-031-slime.png',
+  brandStickerSrc: '/sticker-031-pink.png',
   nav: {
     storyLabel: 'ABOUT #031',
     storyHref: '/',
@@ -83,7 +83,6 @@ export const ABOUT_PAGE_CONFIG = {
       ] as CreditPartner[],
     },
   ],
-  closingEyebrow: 'YOUR GIFT IS READY',
   closingCtaLabel: 'START THE JOURNEY',
   closingCtaHref: '/player',
 };
@@ -597,7 +596,7 @@ export default function AboutPageClient() {
   );
 
   return (
-    <div className="about-page relative min-h-[100dvh] w-full bg-black text-white selection:bg-[#e6fb2b] selection:text-black">
+    <div className="about-page relative min-h-[100dvh] w-full bg-black text-white selection:bg-[#FF7FEC] selection:text-black">
       {/* 3D Sealed Envelope Opening Experience with Holographic #031 Tear-Open Seal */}
       <EnvelopeIntro
         isOpen={showEnvelope}
@@ -636,15 +635,18 @@ export default function AboutPageClient() {
         }}
       />
 
-      {/* Fixed Top Navigation Header */}
+      {/* Fixed Top Navigation Header (stays visible above open menu overlay) */}
       <header
-        className="fixed inset-x-0 top-0 z-40 flex h-[70px] items-center justify-between px-4 sm:px-6 md:px-8"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex h-[70px] items-center justify-between px-4 sm:px-6 md:px-8"
         style={{ fontFamily: MONO_FONT }}
       >
-        <div className="flex items-center gap-6 lg:gap-9">
+        <div className="pointer-events-auto flex items-center gap-6 lg:gap-9">
           <Link
             href="/"
-            onClick={() => sound.playClick()}
+            onClick={() => {
+              sound.playClick();
+              setMenuOpen(false);
+            }}
             aria-label={`${cfg.brandTag} Home`}
             className="shrink-0 transition-transform duration-150 hover:scale-105 cursor-pointer"
           >
@@ -657,41 +659,21 @@ export default function AboutPageClient() {
               className="block h-[30px] sm:h-[34px] w-auto object-contain"
             />
           </Link>
-
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7 lg:gap-8">
-            <Link
-              href={cfg.nav.storyHref}
-              aria-current="page"
-              className="text-[12px] font-medium uppercase tracking-[0.06em] text-white underline underline-offset-[5px] decoration-1"
-            >
-              {cfg.nav.storyLabel}
-            </Link>
-            <Link
-              href={cfg.nav.playerHref}
-              onClick={() => sound.playClick()}
-              className="text-[12px] font-medium uppercase tracking-[0.06em] text-white/95 transition-colors hover:text-[#daff00]"
-            >
-              {cfg.nav.playerLabel}
-            </Link>
-            <Link
-              href={cfg.nav.memoriesHref}
-              onClick={() => sound.playClick()}
-              className="text-[12px] font-medium uppercase tracking-[0.06em] text-white/95 transition-colors hover:text-[#daff00]"
-            >
-              {cfg.nav.memoriesLabel}
-            </Link>
-          </nav>
         </div>
 
-        <div className="flex items-center gap-4 sm:gap-6">
+        <div className="pointer-events-auto flex items-center gap-4 sm:gap-6">
           <Link
             href={cfg.nav.rightHref}
-            onClick={() => sound.playClick()}
-            className="hidden sm:inline-flex items-center rounded-full border border-[#daff00]/80 px-4 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#daff00] transition-colors hover:bg-[#daff00] hover:text-black"
+            onClick={() => {
+              sound.playClick();
+              setMenuOpen(false);
+            }}
+            className="hidden sm:inline-flex items-center rounded-full border border-[#FF7FEC]/85 px-4 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#FF7FEC] transition-colors hover:bg-[#FF7FEC] hover:text-black"
           >
             {cfg.nav.rightLabel}
           </Link>
 
+          {/* Animated 3-bar hamburger -> X toggle (300ms morph) */}
           <button
             type="button"
             onClick={() => {
@@ -700,109 +682,123 @@ export default function AboutPageClient() {
             }}
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={menuOpen}
-            className="flex h-11 w-11 items-center justify-center text-white transition-colors hover:text-[#e6fb2b] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#e6fb2b]"
+            aria-controls="about-slide-menu"
+            className="flex h-11 w-11 items-center justify-center text-white transition-colors duration-200 hover:text-[#FF7FEC] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC]"
           >
-            {menuOpen ? (
-              <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none">
-                <line x1="5" y1="5" x2="19" y2="19" />
-                <line x1="19" y1="5" x2="5" y2="19" />
-              </svg>
-            ) : (
-              <svg width="28" height="20" viewBox="0 0 28 20" stroke="currentColor" strokeWidth="1.6" fill="none">
-                <line x1="2" y1="3" x2="26" y2="3" />
-                <line x1="2" y1="10" x2="26" y2="10" />
-                <line x1="2" y1="17" x2="26" y2="17" />
-              </svg>
-            )}
+            <span className={`about-hamburger-glyph ${menuOpen ? 'is-open' : ''}`} aria-hidden="true">
+              <span className="about-hamburger-bar about-hamburger-bar-top" />
+              <span className="about-hamburger-bar about-hamburger-bar-mid" />
+              <span className="about-hamburger-bar about-hamburger-bar-bot" />
+            </span>
           </button>
         </div>
       </header>
 
-      {/* Slide-out Navigation Overlay Menu (for Hamburger Button) */}
-      {menuOpen && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/80"
-          onClick={() => setMenuOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Site navigation"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-[360px] flex-col justify-between border-l border-white/20 bg-black p-7"
-          >
-            <div>
-              <div className="flex items-center justify-between pb-6 border-b border-white/15">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={cfg.brandStickerSrc}
-                  alt={cfg.brandTag}
-                  width={1035}
-                  height={376}
-                  className="block h-[30px] w-auto object-contain"
-                />
-                <button
-                  type="button"
+      {/* Slide-in Right Half-Screen Menu Overlay (Always mounted for smooth open & close) */}
+      <div
+        id="about-slide-menu"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            sound.playClick();
+            setMenuOpen(false);
+          }
+        }}
+        role="dialog"
+        aria-modal="true"
+        aria-hidden={!menuOpen}
+        aria-label="Site navigation"
+        className={`about-menu-backdrop ${menuOpen ? 'is-open' : ''}`}
+      >
+        <div className="about-menu-panel">
+          <nav aria-label="Menu navigation" className="flex flex-col items-start gap-3 md:gap-4">
+            {[
+              { label: 'About #031', href: cfg.nav.storyHref, active: true },
+              { label: 'Start the Journey', href: cfg.nav.rightHref },
+              { label: 'Music Player', href: cfg.nav.playerHref },
+              { label: 'Explore Memories', href: cfg.nav.memoriesHref },
+            ].map((item, idx) => (
+              <div
+                key={item.href}
+                className="about-menu-item-reveal"
+                style={{ transitionDelay: menuOpen ? `${idx * 100 + 100}ms` : '0ms' }}
+              >
+                <Link
+                  href={item.href}
+                  tabIndex={menuOpen ? undefined : -1}
+                  aria-current={item.active ? 'page' : undefined}
                   onClick={() => {
                     sound.playClick();
                     setMenuOpen(false);
                   }}
-                  aria-label="Close menu"
-                  className="flex h-11 w-11 items-center justify-center text-white hover:text-[#e6fb2b] cursor-pointer"
+                  className={`about-menu-link font-normal leading-none tracking-[-0.04em] text-white transition-colors duration-200 hover:text-[#FF7FEC] focus-visible:text-[#FF7FEC] focus-visible:outline-none ${
+                    item.active ? 'about-menu-link-active' : ''
+                  }`}
+                  style={{
+                    fontFamily: SERIF_FONT,
+                    fontSize: 'clamp(2.75rem, 5.2vw, 4.75rem)',
+                  }}
                 >
-                  <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none">
-                    <line x1="5" y1="5" x2="19" y2="19" />
-                    <line x1="19" y1="5" x2="5" y2="19" />
-                  </svg>
-                </button>
+                  {item.label}
+                </Link>
               </div>
+            ))}
 
-              <nav className="mt-8 flex flex-col gap-4">
-                {[
-                  { label: cfg.nav.storyLabel, href: cfg.nav.storyHref },
-                  { label: 'START THE JOURNEY', href: cfg.nav.rightHref },
-                  { label: cfg.nav.playerLabel, href: cfg.nav.playerHref },
-                  { label: cfg.nav.memoriesLabel, href: cfg.nav.memoriesHref },
-                  { label: 'DASHBOARD', href: '/dashboard' },
-                ].map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => {
-                      sound.playClick();
-                      setMenuOpen(false);
-                    }}
-                    className="py-2 text-3xl text-white transition-colors hover:text-[#e6fb2b]"
-                    style={{ fontFamily: SERIF_FONT }}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.playClick();
-                    setMenuOpen(false);
-                    hasOpenedEnvelopeInSession = false;
-                    setShowEnvelope(true);
-                  }}
-                  className="py-2 text-left text-3xl text-[#daff00] transition-colors hover:text-white cursor-pointer"
-                  style={{ fontFamily: SERIF_FONT }}
-                >
-                  REPLAY ENVELOPE
-                </button>
-              </nav>
+            <div
+              className="about-menu-item-reveal"
+              style={{ transitionDelay: menuOpen ? '500ms' : '0ms' }}
+            >
+              <button
+                type="button"
+                tabIndex={menuOpen ? undefined : -1}
+                onClick={() => {
+                  sound.playClick();
+                  setMenuOpen(false);
+                  hasOpenedEnvelopeInSession = false;
+                  setShowEnvelope(true);
+                }}
+                className="about-menu-link cursor-pointer text-left font-normal leading-none tracking-[-0.04em] text-[#FF7FEC] transition-colors duration-200 hover:text-white focus-visible:text-white focus-visible:outline-none"
+                style={{
+                  fontFamily: SERIF_FONT,
+                  fontSize: 'clamp(2.75rem, 5.2vw, 4.75rem)',
+                }}
+              >
+                Replay Envelope
+              </button>
+            </div>
+          </nav>
+
+          {/* Pinned Bottom Footer inside Drawer */}
+          <div className="about-menu-footer" style={{ fontFamily: MONO_FONT }}>
+            <div
+              className="about-menu-footer-group flex items-center gap-4 text-[12px] uppercase leading-none tracking-[0.06em]"
+              style={{ transitionDelay: menuOpen ? '300ms' : '0ms' }}
+            >
+              <button
+                type="button"
+                tabIndex={menuOpen ? undefined : -1}
+                onClick={() => {
+                  sound.playClick();
+                  setMenuOpen(false);
+                  document.getElementById('credits')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="about-menu-link cursor-pointer py-1.5 text-white transition-colors duration-200 hover:text-[#FF7FEC] focus-visible:text-[#FF7FEC] focus-visible:outline-none"
+              >
+                Credits
+              </button>
+              <span className="py-1.5 text-white/60">2025 – 2027</span>
             </div>
 
-            <p
-              className="text-[11px] uppercase tracking-[0.12em] text-white/55"
-              style={{ fontFamily: MONO_FONT }}
+            <div
+              className="about-menu-footer-group flex items-center gap-2 text-[12px] uppercase leading-none tracking-[0.06em] text-white/85"
+              style={{ transitionDelay: menuOpen ? '400ms' : '0ms' }}
             >
-              {cfg.brandTag} / {cfg.creditsYear}
-            </p>
+              <span className="py-1.5">
+                {cfg.brandTag} <span className="text-[#FF7FEC]">♥</span> FOR ELISA
+              </span>
+            </div>
           </div>
         </div>
-      )}
+      </div>
 
       {/* ================================================================= */}
       {/* MAIN SCROLLABLE CONTENT                                           */}
@@ -1070,7 +1066,7 @@ export default function AboutPageClient() {
         {/* --------------------------------------------------------------- */}
         {/* SECTION 4: CREDITS + DOUBLE-BORDER 2026 PILL + HAIRLINE TABLE   */}
         {/* --------------------------------------------------------------- */}
-        <section className="mx-auto w-full max-w-[1360px] px-6 pt-16 pb-10 sm:px-10 md:pt-24 md:pb-16">
+        <section id="credits" className="mx-auto w-full max-w-[1360px] px-6 pt-16 pb-10 sm:px-10 md:pt-24 md:pb-16 scroll-mt-20">
           <ScrollReveal>
             <h2
               className="text-center font-normal uppercase text-white"
@@ -1122,7 +1118,7 @@ export default function AboutPageClient() {
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={() => sound.playClick()}
-                            className="underline decoration-1 underline-offset-[5px] transition-colors hover:text-[#daff00]"
+                            className="underline decoration-1 underline-offset-[5px] transition-colors hover:text-[#FF7FEC]"
                           >
                             {partner.name}
                           </a>
@@ -1130,7 +1126,7 @@ export default function AboutPageClient() {
                           <Link
                             href={partner.href}
                             onClick={() => sound.playClick()}
-                            className="underline decoration-1 underline-offset-[5px] transition-colors hover:text-[#daff00]"
+                            className="underline decoration-1 underline-offset-[5px] transition-colors hover:text-[#FF7FEC]"
                           >
                             {partner.name}
                           </Link>
@@ -1148,20 +1144,13 @@ export default function AboutPageClient() {
           {/* Closing Transition CTA into the 3D CD Experience (/player) */}
           <ScrollReveal delayMs={120}>
             <div className="mt-24 sm:mt-28 flex flex-col items-center text-center">
-              <p
-                className="mb-6 text-[11px] sm:text-[12px] font-semibold uppercase tracking-[0.22em] text-[#FF7FEC]"
-                style={{ fontFamily: MONO_FONT }}
-              >
-                {cfg.closingEyebrow}
-              </p>
-
               <Link
                 href={cfg.closingCtaHref}
                 onClick={() => sound.playClick()}
-                className="group inline-flex rounded-full border border-[#daff00]/90 p-[5px] transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#daff00]"
+                className="group inline-flex rounded-full border border-[#FF7FEC]/90 p-[5px] transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF7FEC]"
               >
                 <span
-                  className="inline-flex min-h-[52px] items-center gap-3 rounded-full bg-[#daff00] px-8 sm:px-11 text-[13px] sm:text-[14px] font-bold uppercase tracking-[0.14em] text-black transition-colors group-hover:bg-white"
+                  className="inline-flex min-h-[52px] items-center gap-3 rounded-full bg-[#FF7FEC] px-8 sm:px-11 text-[13px] sm:text-[14px] font-bold uppercase tracking-[0.14em] text-black transition-colors group-hover:bg-white"
                   style={{ fontFamily: MONO_FONT }}
                 >
                   <span>{cfg.closingCtaLabel}</span>

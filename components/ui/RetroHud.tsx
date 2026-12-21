@@ -73,15 +73,24 @@ export default function RetroHud({
 
       {/* 3. BOTTOM FOOTER CONTROLS */}
       <footer className="flex flex-col items-center gap-4 w-full pb-2">
-        {/* VHS Button: WATCH #031 VIDEO */}
+        {/* WATCH #031 VIDEO Pill Button */}
         <button
           onClick={() => {
             sound.playClick();
             onOpenVideo();
           }}
-          className="pointer-events-auto flex items-center gap-2 px-5 py-2 rounded border border-[#00f5d4] bg-black/60 hover:bg-[#00f5d4]/15 text-[#00f5d4] hover:text-white font-bold text-xs uppercase tracking-widest shadow-[0_0_15px_rgba(0,245,212,0.3)] hover:shadow-[0_0_25px_#00f5d4] transition-all hover:scale-105"
+          className="group pointer-events-auto inline-flex items-center gap-2.5 rounded-full border-[1.5px] border-[#FF7FEC] bg-black px-7 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors duration-150 hover:bg-[#FF7FEC] hover:text-black cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC]"
         >
-          <Video className="w-4 h-4 text-[#ff2a8d]" />
+          <svg
+            width="10"
+            height="11"
+            viewBox="0 0 10 11"
+            fill="currentColor"
+            aria-hidden="true"
+            className="text-[#FF7FEC] transition-colors group-hover:text-black"
+          >
+            <polygon points="0,0 10,5.5 0,11" />
+          </svg>
           <span>WATCH #031 VIDEO</span>
         </button>
 

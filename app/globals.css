@@ -302,3 +302,203 @@ body:has(.about-page) {
 .animate-tear-spark {
   animation: tearSparkOut 580ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Sliding left-to-right underline matching the reference menu hover effect */
+.about-menu-link {
+  position: relative;
+  display: inline-block;
+  width: fit-content;
+}
+
+.about-menu-link::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 0.05em;
+  background-color: currentColor;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition:
+    transform 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (hover: hover) {
+  .about-menu-link:hover::after,
+  .group:hover .about-menu-link::after {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.about-menu-link:focus-visible::after,
+.about-menu-link-active::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-menu-link::after {
+    transition: none !important;
+  }
+}
+
+/* Cloned reference hamburger toggle & half-screen slide-in menu */
+.about-hamburger-glyph {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  will-change: transform;
+}
+
+.about-hamburger-bar {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background-color: currentColor;
+  transition:
+    transform 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.about-hamburger-bar-top {
+  transform: translateY(-6px);
+}
+
+.about-hamburger-bar-mid {
+  opacity: 1;
+}
+
+.about-hamburger-bar-bot {
+  transform: translateY(6px);
+}
+
+@media (min-width: 768px) {
+  .about-hamburger-glyph {
+    width: 24px;
+    height: 20px;
+  }
+  .about-hamburger-bar-top {
+    transform: translateY(-7px);
+  }
+  .about-hamburger-bar-bot {
+    transform: translateY(7px);
+  }
+}
+
+.about-hamburger-glyph.is-open .about-hamburger-bar-top {
+  transform: translateY(0) rotate(45deg);
+}
+
+.about-hamburger-glyph.is-open .about-hamburger-bar-mid {
+  opacity: 0;
+}
+
+.about-hamburger-glyph.is-open .about-hamburger-bar-bot {
+  transform: translateY(0) rotate(-45deg);
+}
+
+.about-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  background-color: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.about-menu-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.about-menu-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  gap: 0.75rem;
+  padding: 0 1.5rem;
+  background-color: #000000;
+  transform: translateX(100%);
+  transition: transform 700ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.about-menu-backdrop.is-open .about-menu-panel {
+  transform: translateX(0);
+}
+
+.about-menu-item-reveal {
+  opacity: 0;
+  transform: scale(0.9);
+  transition:
+    opacity 500ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 500ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.about-menu-backdrop.is-open .about-menu-item-reveal {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.about-menu-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0 1.5rem 1.5rem;
+}
+
+.about-menu-footer-group {
+  opacity: 0;
+  transition: opacity 500ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.about-menu-backdrop.is-open .about-menu-footer-group {
+  opacity: 1;
+}
+
+@media (min-width: 900px) {
+  .about-menu-panel {
+    width: 50%;
+    gap: 1rem;
+    padding: 0 2.75rem;
+  }
+
+  .about-menu-footer {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    padding: 0 2.75rem 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-hamburger-bar,
+  .about-menu-backdrop,
+  .about-menu-panel,
+  .about-menu-item-reveal,
+  .about-menu-footer-group {
+    transition: none !important;
+  }
+}
