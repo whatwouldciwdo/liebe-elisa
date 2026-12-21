@@ -182,6 +182,7 @@ export default function SyncedLyricsModal({
   const scrollRef = useRef<HTMLDivElement>(null);
   const activeLineRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const scrollAnimRef = useRef<number | null>(null);
   const hasCenteredOnOpenRef = useRef(false);
   const onDockRevealRef = useRef(onDockReveal);
   onDockRevealRef.current = onDockReveal;
@@ -308,21 +309,79 @@ export default function SyncedLyricsModal({
     }
   }, [isOpen, morphPhase]);
 
-  // Auto-scroll active synced line immediately on expand, then smoothly as song plays
+  // Smooth rAF ease-out glide to keep the active lyric centered (zero jarring reflow jumps)
   useEffect(() => {
+    const cancelScroll = () => {
+      if (scrollAnimRef.current !== null) {
+        cancelAnimationFrame(scrollAnimRef.current);
+        scrollAnimRef.current = null;
+      }
+    };
+
     if (!shouldRender || !isOpen || activeIndex < 0 || !activeLineRef.current || !scrollRef.current) {
-      return;
+      return cancelScroll;
     }
+
+    const container = scrollRef.current;
+    const targetEl = activeLineRef.current;
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isFirstSync = !hasCenteredOnOpenRef.current;
     hasCenteredOnOpenRef.current = true;
 
-    activeLineRef.current.scrollIntoView({
-      behavior: prefersReduced || isFirstSync ? 'auto' : 'smooth',
-      block: 'center',
-    });
+    // offsetTop / offsetHeight stay accurate even while the modal is mid-FLIP scale
+    let offsetY = 0;
+    let node: HTMLElement | null = targetEl;
+    while (node && node !== container) {
+      offsetY += node.offsetTop;
+      node = node.offsetParent as HTMLElement | null;
+    }
+    const rawTargetTop = offsetY - container.clientHeight / 2 + targetEl.offsetHeight / 2;
+    const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
+    const targetScrollTop = Math.max(0, Math.min(maxScroll, rawTargetTop));
+
+    if (prefersReduced || isFirstSync) {
+      cancelScroll();
+      container.scrollTop = targetScrollTop;
+      return;
+    }
+
+    const startScrollTop = container.scrollTop;
+    const delta = targetScrollTop - startScrollTop;
+    if (Math.abs(delta) < 1) return;
+
+    cancelScroll();
+    const durationMs = 680;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / durationMs);
+      // Smooth ease-out-quart glide (Apple Music style)
+      const eased = 1 - Math.pow(1 - t, 4);
+      container.scrollTop = startScrollTop + delta * eased;
+      if (t < 1) {
+        scrollAnimRef.current = requestAnimationFrame(step);
+      } else {
+        scrollAnimRef.current = null;
+      }
+    };
+
+    scrollAnimRef.current = requestAnimationFrame(step);
+
+    // Cancel auto-glide immediately if the user manually scrolls or drags
+    const onUserScroll = () => cancelScroll();
+    container.addEventListener('wheel', onUserScroll, { passive: true });
+    container.addEventListener('touchstart', onUserScroll, { passive: true });
+    container.addEventListener('pointerdown', onUserScroll, { passive: true });
+
+    return () => {
+      cancelScroll();
+      container.removeEventListener('wheel', onUserScroll);
+      container.removeEventListener('touchstart', onUserScroll);
+      container.removeEventListener('pointerdown', onUserScroll);
+    };
   }, [activeIndex, isOpen, shouldRender]);
 
   // Keyboard navigation while dialog is open (captures before player canvas)
@@ -614,7 +673,7 @@ export default function SyncedLyricsModal({
 
             <div
               ref={scrollRef}
-              className="flex-1 overflow-y-auto px-5 py-7 sm:px-7 md:px-9 md:py-10"
+              className="relative flex-1 overflow-y-auto px-5 py-7 sm:px-7 md:px-9 md:py-10"
             >
               {lines.length === 0 ? (
                 /* Empty State reusing the stepped dotted outline motif from PlaylistOnboardingCard */
@@ -707,10 +766,11 @@ export default function SyncedLyricsModal({
                   </div>
                 </div>
               ) : isSynced ? (
-                <div className="space-y-2 pb-16 pt-4">
+                <div className="space-y-2.5 pb-32 pt-16 sm:pb-36 sm:pt-20">
                   {lines.map((line, idx) => {
                     const isActive = idx === activeIndex;
                     const isPast = activeIndex !== -1 && idx < activeIndex;
+                    const isNear = activeIndex !== -1 && Math.abs(idx - activeIndex) === 1;
                     return (
                       <button
                         key={`${idx}-${line.time}`}
@@ -723,30 +783,20 @@ export default function SyncedLyricsModal({
                           }
                         }}
                         aria-current={isActive ? 'true' : undefined}
-                        className={`group flex w-full items-baseline gap-3.5 rounded-lg border-l-2 py-2 pl-3.5 pr-2.5 text-left transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC] ${
-                          isActive
-                            ? 'border-[#FF7FEC] bg-[#FF7FEC]/[0.1]'
-                            : 'border-transparent hover:border-[#FF7FEC]/70 hover:bg-white/[0.03]'
+                        className={`lyric-row flex w-full items-baseline gap-3.5 rounded-lg py-2.5 pl-3.5 pr-8 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7FEC] ${
+                          isActive ? 'is-active' : ''
                         }`}
                       >
                         <span
-                          className={`w-10 shrink-0 text-[11px] tabular-nums transition-colors ${
-                            isActive
-                              ? 'font-semibold text-[#FF7FEC]'
-                              : 'text-[#a69ba4] group-hover:text-[#FF7FEC]'
-                          }`}
+                          className="lyric-time w-10 shrink-0 text-[11px] tabular-nums"
                           style={{ fontFamily: MONO_STACK }}
                         >
                           {formatSeconds(line.time)}
                         </span>
                         <span
-                          className={`block break-words transition-colors ${
-                            isActive
-                              ? 'italic text-[#FF7FEC] text-[clamp(1.55rem,2.6vw,2rem)] leading-[1.18]'
-                              : isPast
-                              ? 'text-[#9e8f9c] text-[clamp(1.22rem,2.1vw,1.5rem)] leading-[1.28] group-hover:text-white'
-                              : 'text-[#d9cfd8] text-[clamp(1.22rem,2.1vw,1.5rem)] leading-[1.28] group-hover:text-white'
-                          }`}
+                          className={`lyric-text break-words text-[clamp(1.36rem,2.2vw,1.62rem)] leading-[1.28] ${
+                            isPast ? 'is-past' : ''
+                          } ${isNear ? 'is-near' : ''}`}
                           style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
                         >
                           {line.text || '♪ ♪ ♪'}

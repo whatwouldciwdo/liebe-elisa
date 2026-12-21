@@ -59,6 +59,39 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
       else if (type === 'click') sound.playClick();
     };
 
+    // Start on '031' and smoothly auto-scroll back to the last opened playlist letter
+    let autoScrollTimer: number | null = null;
+    const cancelAutoScroll = () => {
+      if (autoScrollTimer !== null) {
+        window.clearTimeout(autoScrollTimer);
+        autoScrollTimer = null;
+      }
+    };
+    const saveLastLetter = (letter: string) => {
+      try {
+        sessionStorage.setItem('liebe_last_daily_letter', letter);
+      } catch {
+        // Ignore storage restrictions
+      }
+    };
+
+    try {
+      const lastLetter = sessionStorage.getItem('liebe_last_daily_letter');
+      if (lastLetter && lastLetter !== '031') {
+        const targetIdx = dailyRenderer.letters.indexOf(lastLetter);
+        if (targetIdx > 0) {
+          autoScrollTimer = window.setTimeout(() => {
+            autoScrollTimer = null;
+            if (!disposed) {
+              dailyRenderer.jumpToIndex(targetIdx, true);
+            }
+          }, 140);
+        }
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+
     const makeDailyTex = () => {
       const tex = new THREE.CanvasTexture(dailyRenderer.canvas);
       tex.minFilter = THREE.LinearFilter;
@@ -118,6 +151,7 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
     let lastHoverHit: string | null = null;
 
     const onPointerDown = (e: PointerEvent) => {
+      cancelAutoScroll();
       isPointerDown = true;
       startX = e.clientX;
       didDrag = false;
@@ -162,6 +196,7 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
 
       const hit = dailyRenderer.checkHit(mouseX, mouseY);
       if (hit) {
+        cancelAutoScroll();
         sound.playClick();
 
         if (hit === 'home' || hit === 'logo') {
@@ -172,6 +207,7 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
           dailyRenderer.next();
         } else if (hit === 'button') {
           const letter = dailyRenderer.currentSelectedLetter;
+          saveLastLetter(letter);
           if (onSelectPlaylistRef.current) {
             onSelectPlaylistRef.current(letter);
           } else {
@@ -186,12 +222,16 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') {
+        cancelAutoScroll();
         dailyRenderer.prev();
       } else if (e.key === 'ArrowRight') {
+        cancelAutoScroll();
         dailyRenderer.next();
       } else if (e.key === 'Enter' || e.key === ' ') {
+        cancelAutoScroll();
         sound.playClick();
         const letter = dailyRenderer.currentSelectedLetter;
+        saveLastLetter(letter);
         if (onSelectPlaylistRef.current) onSelectPlaylistRef.current(letter);
       }
     };
@@ -298,6 +338,7 @@ export default function DailyCanvas({ onSelectPlaylist }: DailyCanvasProps) {
 
     return () => {
       disposed = true;
+      cancelAutoScroll();
       cancelAnimationFrame(animationId);
       resizeObserver.disconnect();
       canvas.removeEventListener('webglcontextlost', onContextLost, false);

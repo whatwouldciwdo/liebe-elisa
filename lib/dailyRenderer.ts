@@ -211,6 +211,7 @@ export class DailyRenderer {
   // Sound callback
   public onPlaySound?: (type: 'hover' | 'click') => void;
   private lastSelectedLetter: string = '031';
+  private isAutoScrolling = false;
 
   constructor() {
     this.canvas = document.createElement('canvas');
@@ -235,26 +236,32 @@ export class DailyRenderer {
   }
 
   public next() {
+    this.isAutoScrolling = false;
     this.targetSpin += 1;
     this.onPlaySound?.('click');
   }
 
   public prev() {
+    this.isAutoScrolling = false;
     this.targetSpin -= 1;
     this.onPlaySound?.('click');
   }
 
-  public jumpToIndex(index: number) {
+  public jumpToIndex(index: number, silent = false) {
     const n = this.letters.length;
     const curMod = ((Math.round(this.targetSpin) % n) + n) % n;
     let diff = index - curMod;
     if (diff > n / 2) diff -= n;
     if (diff < -n / 2) diff += n;
+    this.isAutoScrolling = silent;
     this.targetSpin += diff;
-    this.onPlaySound?.('click');
+    if (!silent) {
+      this.onPlaySound?.('click');
+    }
   }
 
   public startDrag(clientX: number) {
+    this.isAutoScrolling = false;
     this.isDragging = true;
     this.dragStartX = clientX;
     this.dragLastX = clientX;
@@ -301,12 +308,18 @@ export class DailyRenderer {
     if (isNaN(this.currentSpin)) this.currentSpin = 0;
     if (isNaN(this.targetSpin)) this.targetSpin = 0;
 
-    // Smooth lerp towards targetSpin
-    this.currentSpin += (this.targetSpin - this.currentSpin) * 0.12;
+    // Smooth lerp towards targetSpin (gentler glide during initial auto-scroll back to last playlist)
+    const lerpFactor = this.isAutoScrolling ? 0.045 : 0.12;
+    this.currentSpin += (this.targetSpin - this.currentSpin) * lerpFactor;
+    if (this.isAutoScrolling && Math.abs(this.targetSpin - this.currentSpin) < 0.04) {
+      this.isAutoScrolling = false;
+    }
     const activeLetter = this.currentSelectedLetter;
     if (activeLetter !== this.lastSelectedLetter) {
       this.lastSelectedLetter = activeLetter;
-      this.onPlaySound?.('hover');
+      if (!this.isAutoScrolling) {
+        this.onPlaySound?.('hover');
+      }
     }
 
     this.hitAreas.letters = [];

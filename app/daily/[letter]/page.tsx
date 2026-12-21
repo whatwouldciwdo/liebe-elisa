@@ -53,6 +53,16 @@ export default function DailyPlaylistPage({ params }: DailyPlaylistPageProps) {
     notFound();
   }
 
+  // Remember the active playlist letter so returning to /daily auto-scrolls back to it
+  useEffect(() => {
+    try {
+      const displayLetter = targetKey === '123' ? '031' : targetKey;
+      sessionStorage.setItem('liebe_last_daily_letter', displayLetter);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [targetKey]);
+
   // Supabase dynamic songs state
   const [supabaseTracks, setSupabaseTracks] = useState<TrackData[]>([]);
   const [globalSupabaseTracks, setGlobalSupabaseTracks] = useState<TrackData[]>([]);
